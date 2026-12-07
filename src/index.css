@@ -3,11 +3,11 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --bg-canvas: #0b0d10;
-    --bg-panel: #13171d;
-    --bg-elevated: #181e26;
-    --border-hairline: #232a34;
-    --border-strong: #323c4a;
+    --bg-canvas: #090b0f;
+    --bg-panel: #12161d;
+    --bg-elevated: #161c24;
+    --border-hairline: #232b36;
+    --border-strong: #334155;
     --text-primary: #f1f5f9;
     --text-secondary: #94a3b8;
     --text-muted: #64748b;
@@ -48,35 +48,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-.panel-surface {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-}
-
-.panel-elevated {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-hairline);
-}
-
 .hardware-grid-bg {
+  background-color: var(--bg-canvas);
   background-image:
-    linear-gradient(to right, rgba(35, 42, 52, 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(35, 42, 52, 0.28) 1px, transparent 1px);
-  background-size: 24px 24px;
+    radial-gradient(ellipse 80% 34% at 50% -10%, rgba(76, 201, 240, 0.065), transparent 72%),
+    linear-gradient(to right, rgba(35, 43, 54, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(35, 43, 54, 0.24) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
 }
 
-/* Subtle custom scrollbars for dark console */
+/* Subtle custom scrollbars for dark studio console */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0d10;
+  background: #090b0f;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232a34;
+  background: #232b36;
   border-radius: 4px;
 }
 

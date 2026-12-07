@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { FileText, GitCompare, FlaskConical, AlertTriangle } from 'lucide-react';
 import type {
   AudioSource,
@@ -21,8 +22,14 @@ import { TelemetryCards } from './components/TelemetryCards';
 import { TranscriptPanel } from './components/TranscriptPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { FailureLabPanel } from './components/FailureLabPanel';
+import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui';
+import { panelMotionVariants, smoothSpring } from './lib/motion';
 
 type WorkspaceTab = 'transcript' | 'compare' | 'failure-lab';
+
+function isWorkspaceTab(val: string): val is WorkspaceTab {
+  return val === 'transcript' || val === 'compare' || val === 'failure-lab';
+}
 
 export function App() {
   const [source, setSource] = useState<AudioSource | null>(null);
@@ -35,6 +42,7 @@ export function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [volume, setVolume] = useState(1);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('transcript');
 
   const [takeA, setTakeA] = useState<TakeSnapshot | null>(null);
@@ -240,14 +248,20 @@ export function App() {
     };
   }, [loadSample, releasePreviousObjectUrl]);
 
-  // Keep audio element playbackRate synced
+  // Keep audio element playbackRate & volume synced
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate, playbackUrl]);
 
-  // Smooth 60fps playhead sync while playing
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = Math.max(0, Math.min(1, volume));
+    }
+  }, [volume, playbackUrl]);
+
+  // Native 60fps requestAnimationFrame playhead sync while playing
   useEffect(() => {
     if (!isPlaying) {
       if (rafRef.current !== null) {
@@ -312,6 +326,8 @@ export function App() {
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
+          target.getAttribute('role') === 'slider' ||
+          target.getAttribute('role') === 'tab' ||
           target.isContentEditable)
       ) {
         return;
@@ -357,32 +373,39 @@ export function App() {
     () =>
       [
         {
-          id: 'transcript',
+          id: 'transcript' as const,
           label: 'Diagnostic Transcript & Script',
           icon: FileText,
           badge: cadence ? `${cadence.fillers.length} fillers` : undefined,
+          tone: cadence && cadence.fillers.length > 0 ? ('coral' as const) : ('neutral' as const),
         },
         {
-          id: 'compare',
+          id: 'compare' as const,
           label: 'Take A vs Take B',
           icon: GitCompare,
           badge: takeA && takeB ? 'Delta ready' : undefined,
+          tone: 'mint' as const,
         },
         {
-          id: 'failure-lab',
+          id: 'failure-lab' as const,
           label: 'AI Limitations & Failure Lab',
           icon: FlaskConical,
           badge: cadence?.wer ? `WER ${(cadence.wer.wer * 100).toFixed(0)}%` : 'WER Lab',
+          tone:
+            cadence?.wer && cadence.wer.wer > 0.2
+              ? ('coral' as const)
+              : ('cyan' as const),
         },
       ] as const,
     [cadence, takeA, takeB],
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0D10] text-[#F1F5F9] hardware-grid-bg flex flex-col">
+    <div className="min-h-screen text-[#F1F5F9] hardware-grid-bg flex flex-col">
       <HeaderBar
         jobState={jobState}
         activeBackend={activeBackend}
+        fallbackReason={fallbackReason}
         onRetryWhisper={() => handleRetryWhisper()}
       />
 
@@ -416,7 +439,7 @@ export function App() {
         {decodeError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg border border-[#FF5A67]/50 bg-[#FF5A67]/12 px-4 py-3 text-sm text-[#FF5A67]"
+            className="flex items-center gap-2 rounded-lg border border-[#FF5A67]/50 bg-[#FF5A67]/12 px-4 py-3 text-sm text-[#FF7A85]"
           >
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{decodeError}</span>
@@ -431,97 +454,125 @@ export function App() {
           isPlaying={isPlaying}
           currentTimeSec={currentTimeSec}
           playbackRate={playbackRate}
+          volume={volume}
           onTogglePlay={handleTogglePlay}
           onSeek={handleSeek}
           onChangeRate={setPlaybackRate}
+          onChangeVolume={setVolume}
           onRetryWhisper={handleRetryWhisper}
         />
 
         <TelemetryCards dsp={dsp} cadence={cadence} jobState={jobState} />
 
-        {/* Bottom diagnostic workspace tabs */}
-        <section aria-label="Diagnostic analysis workspace" className="space-y-3">
-          <div
-            role="tablist"
-            aria-label="Diagnostic workspace views"
-            className="flex flex-wrap items-center gap-1.5 border-b border-[#232A34] pb-2"
+        {/* Bottom diagnostic workspace powered by Radix Tabs + shared layoutId spring */}
+        <section aria-label="Diagnostic analysis workspace">
+          <Tabs
+            value={activeTab}
+            onValueChange={(next) => {
+              if (isWorkspaceTab(next)) setActiveTab(next);
+            }}
+            className="space-y-3"
           >
-            {tabItems.map((tab) => {
-              const Icon = tab.icon;
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={selected}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
-                    selected
-                      ? 'border-[#2EE6A6]/60 bg-[#152023] text-[#F1F5F9]'
-                      : 'border-[#232A34] bg-[#13171D] text-[#94A3B8] hover:text-[#E2E8F0] hover:border-[#323C4A]'
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 ${selected ? 'text-[#2EE6A6]' : 'text-[#64748B]'}`}
-                    aria-hidden="true"
-                  />
-                  <span>{tab.label}</span>
-                  {tab.badge && (
-                    <span className="rounded bg-[#0B0D10] border border-[#232A34] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#94A3B8]">
-                      {tab.badge}
+            <TabsList aria-label="Diagnostic workspace views" className="w-full sm:w-auto">
+              {tabItems.map((tab) => {
+                const Icon = tab.icon;
+                const selected = activeTab === tab.id;
+                return (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    active={selected}
+                    layoutId="workspace-tab-pill"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Icon
+                        className={`h-4 w-4 ${selected ? 'text-[#2EE6A6]' : 'text-[#64748B]'}`}
+                        aria-hidden="true"
+                      />
+                      <span>{tab.label}</span>
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                    {tab.badge && <Badge tone={tab.tone}>{tab.badge}</Badge>}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
 
-          <div role="tabpanel">
-            {activeTab === 'transcript' && (
-              <TranscriptPanel
-                source={source}
-                dsp={dsp}
-                cadence={cadence}
-                jobState={jobState}
-                activeBackend={activeBackend}
-                currentTimeSec={currentTimeSec}
-                onSeek={handleSeek}
-              />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {activeTab === 'transcript' && (
+                <TabsContent key="transcript" value="transcript" forceMount asChild>
+                  <motion.div
+                    variants={panelMotionVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    transition={smoothSpring}
+                  >
+                    <TranscriptPanel
+                      source={source}
+                      dsp={dsp}
+                      cadence={cadence}
+                      jobState={jobState}
+                      activeBackend={activeBackend}
+                      currentTimeSec={currentTimeSec}
+                      onSeek={handleSeek}
+                    />
+                  </motion.div>
+                </TabsContent>
+              )}
 
-            {activeTab === 'compare' && (
-              <ComparePanel
-                canSaveCurrent={canSaveCurrent}
-                currentTitle={source?.title ?? null}
-                takeA={takeA}
-                takeB={takeB}
-                onSaveTakeA={handleSaveTakeA}
-                onSaveTakeB={handleSaveTakeB}
-                onSwapTakes={handleSwapTakes}
-                onClearTakes={() => {
-                  setTakeA(null);
-                  setTakeB(null);
-                }}
-              />
-            )}
+              {activeTab === 'compare' && (
+                <TabsContent key="compare" value="compare" forceMount asChild>
+                  <motion.div
+                    variants={panelMotionVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    transition={smoothSpring}
+                  >
+                    <ComparePanel
+                      canSaveCurrent={canSaveCurrent}
+                      currentTitle={source?.title ?? null}
+                      takeA={takeA}
+                      takeB={takeB}
+                      onSaveTakeA={handleSaveTakeA}
+                      onSaveTakeB={handleSaveTakeB}
+                      onSwapTakes={handleSwapTakes}
+                      onClearTakes={() => {
+                        setTakeA(null);
+                        setTakeB(null);
+                      }}
+                    />
+                  </motion.div>
+                </TabsContent>
+              )}
 
-            {activeTab === 'failure-lab' && (
-              <FailureLabPanel
-                source={source}
-                dsp={dsp}
-                cadence={cadence}
-                activeBackend={activeBackend}
-                fallbackReason={fallbackReason}
-                isStressSampleActive={isStressSampleActive}
-                onRunStressSample={handleRunStressSample}
-              />
-            )}
-          </div>
+              {activeTab === 'failure-lab' && (
+                <TabsContent key="failure-lab" value="failure-lab" forceMount asChild>
+                  <motion.div
+                    variants={panelMotionVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    transition={smoothSpring}
+                  >
+                    <FailureLabPanel
+                      source={source}
+                      dsp={dsp}
+                      cadence={cadence}
+                      activeBackend={activeBackend}
+                      fallbackReason={fallbackReason}
+                      isStressSampleActive={isStressSampleActive}
+                      onRunStressSample={handleRunStressSample}
+                    />
+                  </motion.div>
+                </TabsContent>
+              )}
+            </AnimatePresence>
+          </Tabs>
         </section>
       </main>
 
-      <footer className="border-t border-[#232A34] bg-[#0D1015] mt-6">
+      <footer className="border-t border-[#232B36] bg-[#0B0E14]/90 mt-6">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#64748B]">
           <span>CadenceLab · Zero-Upload Local Speech &amp; Pitch Diagnostic Workstation</span>
           <span>Powered by Xenova/whisper-tiny.en (Transformers.js) + Web Audio DSP</span>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Play,
   Pause,
@@ -7,6 +8,8 @@ import {
   AlertTriangle,
   Sparkles,
   Waves,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   AudioSource,
@@ -18,6 +21,8 @@ import type {
   WhisperJobState,
 } from '../types';
 import { formatTime } from '../lib/analysis/cadence';
+import { Button, Card, Slider, Switch, Tooltip, type SwitchTone } from './ui';
+import { snappySpring } from '../lib/motion';
 
 interface DawTimelineCanvasProps {
   readonly source: AudioSource | null;
@@ -27,9 +32,11 @@ interface DawTimelineCanvasProps {
   readonly isPlaying: boolean;
   readonly currentTimeSec: number;
   readonly playbackRate: number;
+  readonly volume: number;
   readonly onTogglePlay: () => void;
   readonly onSeek: (sec: number, autoPlay?: boolean) => void;
   readonly onChangeRate: (rate: number) => void;
+  readonly onChangeVolume: (vol: number) => void;
   readonly onRetryWhisper: (preferredBackend?: WhisperBackend) => void;
 }
 
@@ -56,14 +63,17 @@ export function DawTimelineCanvas({
   isPlaying,
   currentTimeSec,
   playbackRate,
+  volume,
   onTogglePlay,
   onSeek,
   onChangeRate,
+  onChangeVolume,
   onRetryWhisper,
 }: DawTimelineCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pinHitboxesRef = useRef<PinHitbox[]>([]);
+  const lastNonZeroVolRef = useRef(1);
 
   const [canvasWidth, setCanvasWidth] = useState(960);
   const [showPitch, setShowPitch] = useState(true);
@@ -79,8 +89,14 @@ export function DawTimelineCanvas({
     readonly y: number;
   } | null>(null);
 
-  const canvasHeight = 250;
+  const canvasHeight = 256;
   const durationSec = dsp?.durationSec ?? 0;
+
+  useEffect(() => {
+    if (volume > 0.02) {
+      lastNonZeroVolRef.current = volume;
+    }
+  }, [volume]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -106,7 +122,7 @@ export function DawTimelineCanvas({
     return { minHz: low, maxHz: Math.max(low + 60, high) };
   }, [dsp]);
 
-  // Draw the precision DAW Canvas 2D timeline
+  // Precision 60fps-capable HiDPI Canvas 2D renderer (native RAF playhead updates)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -118,7 +134,6 @@ export function DawTimelineCanvas({
     canvas.height = Math.round(canvasHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Layout bands
     const paceTop = 0;
     const paceHeight = showPace ? 14 : 0;
     const pinLaneTop = paceHeight + 4;
@@ -126,15 +141,15 @@ export function DawTimelineCanvas({
     const waveTop = pinLaneTop + pinLaneHeight;
     const rulerHeight = 24;
     const waveBottom = canvasHeight - rulerHeight;
-    const waveHeight = Math.max(80, waveBottom - waveTop);
+    const waveHeight = Math.max(84, waveBottom - waveTop);
     const waveMidY = waveTop + waveHeight * 0.5;
 
-    // Background fill
-    ctx.fillStyle = '#0B0E13';
+    // Deep studio oscilloscope bed
+    ctx.fillStyle = '#090C11';
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-    // Subtle horizontal guide lines
-    ctx.strokeStyle = 'rgba(35, 42, 52, 0.7)';
+    // Subtle baseline guides
+    ctx.strokeStyle = 'rgba(35, 43, 54, 0.72)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, waveMidY);
@@ -164,7 +179,7 @@ export function DawTimelineCanvas({
     ctx.textAlign = 'left';
     for (let t = 0; t <= durationSec; t += tickInterval) {
       const x = Math.round(timeToX(t)) + 0.5;
-      ctx.strokeStyle = 'rgba(35, 42, 52, 0.45)';
+      ctx.strokeStyle = 'rgba(35, 43, 54, 0.45)';
       ctx.beginPath();
       ctx.moveTo(x, waveTop);
       ctx.lineTo(x, waveBottom);
@@ -176,7 +191,7 @@ export function DawTimelineCanvas({
 
     // 2. Rolling 3-second pace heatmap strip
     if (showPace) {
-      ctx.fillStyle = '#11161D';
+      ctx.fillStyle = '#0F141B';
       ctx.fillRect(0, paceTop, canvasWidth, paceHeight);
 
       if (cadence && cadence.paceBuckets.length > 0) {
@@ -184,12 +199,12 @@ export function DawTimelineCanvas({
           const x1 = timeToX(bucket.startSec);
           const x2 = timeToX(bucket.endSec);
           ctx.fillStyle = PACE_COLORS[bucket.zone];
-          ctx.globalAlpha = bucket.zone === 'slow' ? 0.55 : 0.88;
+          ctx.globalAlpha = bucket.zone === 'slow' ? 0.52 : 0.88;
           ctx.fillRect(x1, paceTop + 2, Math.max(1, x2 - x1 - 0.5), paceHeight - 4);
         }
         ctx.globalAlpha = 1;
       } else {
-        ctx.fillStyle = '#1E2530';
+        ctx.fillStyle = '#1B222C';
         ctx.fillRect(0, paceTop + 3, canvasWidth, paceHeight - 6);
       }
     }
@@ -210,7 +225,7 @@ export function DawTimelineCanvas({
         ctx.strokeRect(x1 + 0.5, waveTop + 0.5, Math.max(1, w - 1), waveHeight - 1);
 
         if (w >= 26) {
-          ctx.fillStyle = isStall ? '#FF5A67' : '#2EE6A6';
+          ctx.fillStyle = isStall ? '#FF6B77' : '#2EE6A6';
           ctx.font = '600 9px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.fillText(
@@ -226,7 +241,7 @@ export function DawTimelineCanvas({
     const peaks = dsp.peaks;
     const binCount = peaks.length;
     const slotW = canvasWidth / binCount;
-    const barW = Math.max(1.2, Math.min(3.5, slotW * 0.68));
+    const barW = Math.max(1.2, Math.min(3.5, slotW * 0.66));
     const maxAmpH = waveHeight * 0.43;
     const playheadX = timeToX(currentTimeSec);
 
@@ -236,7 +251,7 @@ export function DawTimelineCanvas({
       const h = Math.max(2, peak * maxAmpH);
       const played = x <= playheadX;
 
-      ctx.fillStyle = played ? 'rgba(226, 232, 240, 0.88)' : 'rgba(148, 163, 184, 0.38)';
+      ctx.fillStyle = played ? 'rgba(226, 232, 240, 0.92)' : 'rgba(148, 163, 184, 0.36)';
       ctx.fillRect(x, waveMidY - h, barW, h * 2);
     }
 
@@ -283,8 +298,8 @@ export function DawTimelineCanvas({
         ctx.stroke();
       }
 
-      // Subtle Hz scale readout on right edge
-      ctx.fillStyle = 'rgba(76, 201, 240, 0.85)';
+      // Hz scale readout on right edge
+      ctx.fillStyle = 'rgba(76, 201, 240, 0.88)';
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.textAlign = 'right';
       ctx.fillText(`${maxHz}Hz`, canvasWidth - 6, pitchPadTop + 8);
@@ -309,7 +324,6 @@ export function DawTimelineCanvas({
         const pinY = pinLaneTop + (stagger ? 17 : 9);
         const isHovered = hoveredPin?.filler.id === filler.id;
 
-        // Vertical drop line down into waveform
         ctx.strokeStyle = isHovered ? 'rgba(255, 90, 103, 0.95)' : 'rgba(255, 90, 103, 0.45)';
         ctx.lineWidth = isHovered ? 1.5 : 1;
         ctx.beginPath();
@@ -317,13 +331,12 @@ export function DawTimelineCanvas({
         ctx.lineTo(x, waveBottom);
         ctx.stroke();
 
-        // Pin head
         ctx.fillStyle = '#FF5A67';
         ctx.beginPath();
         ctx.arc(x, pinY, isHovered ? 6 : 4.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = '#0B0D10';
+        ctx.strokeStyle = '#090C11';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
@@ -332,9 +345,9 @@ export function DawTimelineCanvas({
     }
     pinHitboxesRef.current = hitboxes;
 
-    // 7. Hover guide hairline
+    // 7. Hover hairline
     if (hoverX !== null && hoverX >= 0 && hoverX <= canvasWidth) {
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.25)';
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.28)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
@@ -353,7 +366,6 @@ export function DawTimelineCanvas({
     ctx.lineTo(clampedPlayX, waveBottom);
     ctx.stroke();
 
-    // Playhead cap triangle
     ctx.fillStyle = '#2EE6A6';
     ctx.beginPath();
     ctx.moveTo(clampedPlayX - 5, paceHeight);
@@ -421,7 +433,6 @@ export function DawTimelineCanvas({
 
     const hit = findHitPin(coords.x, coords.y);
     if (hit) {
-      // Jump 0.8s before the filler word and play immediately so user hears the context.
       const jumpSec = Math.max(0, hit.filler.startSec - 0.8);
       onSeek(jumpSec, true);
       return;
@@ -446,171 +457,264 @@ export function DawTimelineCanvas({
     setIsScrubbing(false);
   };
 
+  const toggleMute = () => {
+    if (volume > 0.01) {
+      onChangeVolume(0);
+    } else {
+      onChangeVolume(lastNonZeroVolRef.current || 1);
+    }
+  };
+
+  const layerToggles: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly checked: boolean;
+    readonly tone: SwitchTone;
+    readonly tip: string;
+    readonly onChange: (checked: boolean) => void;
+  }[] = [
+    {
+      id: 'layer-pace',
+      label: 'Pace',
+      checked: showPace,
+      tone: 'mint',
+      tip: 'Toggle rolling 3-second speaking pace heatmap strip (Ideal 110–165 WPM).',
+      onChange: setShowPace,
+    },
+    {
+      id: 'layer-pitch',
+      label: 'Pitch F0',
+      checked: showPitch,
+      tone: 'cyan',
+      tip: 'Toggle YIN fundamental frequency contour curve (Hz).',
+      onChange: setShowPitch,
+    },
+    {
+      id: 'layer-fillers',
+      label: 'Fillers',
+      checked: showFillers,
+      tone: 'coral',
+      tip: 'Toggle clickable filler word pins above the waveform.',
+      onChange: setShowFillers,
+    },
+    {
+      id: 'layer-pauses',
+      label: 'Pauses',
+      checked: showPauses,
+      tone: 'amber',
+      tip: 'Toggle deliberate pauses (0.8–2.0s) and dead-air stall (>2.0s) bands.',
+      onChange: setShowPauses,
+    },
+  ];
+
   return (
-    <section
-      aria-label="Diagnostic audio timeline"
-      className="panel-surface rounded-lg overflow-hidden"
-    >
-      {/* Transport & Layer toggles bar */}
-      <div className="border-b border-[#232A34] bg-[#11151B] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            disabled={!dsp}
-            aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[#2EE6A6] text-[#0B0D10] hover:bg-[#49efb6] disabled:opacity-40 transition-colors"
-          >
-            {isPlaying ? (
-              <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
-            ) : (
-              <Play className="h-4 w-4 fill-current ml-0.5" aria-hidden="true" />
-            )}
-          </button>
+    <Card aria-label="Diagnostic audio timeline" className="overflow-hidden">
+      {/* Transport, Speed, Gain Slider & Radix Switch Layer Toggles */}
+      <div className="border-b border-[#232B36] bg-[#0F131A] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <Tooltip content={isPlaying ? 'Pause playback (Space)' : 'Play audio (Space)'}>
+            <Button
+              variant="primary"
+              size="icon"
+              onClick={onTogglePlay}
+              disabled={!dsp}
+              aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+            >
+              {isPlaying ? (
+                <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
+              ) : (
+                <Play className="h-4 w-4 fill-current ml-0.5" aria-hidden="true" />
+              )}
+            </Button>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={() => onSeek(0, false)}
-            disabled={!dsp}
-            title="Rewind to start"
-            aria-label="Rewind to start"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#232A34] bg-[#181E26] text-[#94A3B8] hover:text-[#F1F5F9] disabled:opacity-40 transition-colors"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <Tooltip content="Rewind playhead to 0:00.0">
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={() => onSeek(0, false)}
+              disabled={!dsp}
+              aria-label="Rewind to start"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-[#CBD5E1]" aria-hidden="true" />
+            </Button>
+          </Tooltip>
 
-          <div className="font-mono-tabular text-xs sm:text-sm text-[#F1F5F9] bg-[#0B0D10] border border-[#232A34] rounded px-2.5 py-1">
+          {/* Timecode readout */}
+          <div className="font-mono-tabular text-xs sm:text-sm text-[#F8FAFC] bg-[#090C11] border border-[#232B36] rounded-md px-2.5 py-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
             <span>{formatTime(currentTimeSec)}</span>
-            <span className="text-[#64748B] mx-1">/</span>
+            <span className="text-[#475569] mx-1">/</span>
             <span className="text-[#94A3B8]">{formatTime(durationSec)}</span>
           </div>
 
-          {/* Playback rate selector */}
+          {/* Spring-animated playback speed segmented control */}
           <div
-            className="inline-flex items-center rounded-md border border-[#232A34] bg-[#0B0D10] p-0.5"
+            className="inline-flex items-center rounded-md border border-[#232B36] bg-[#090C11] p-0.5"
             role="group"
             aria-label="Playback speed"
           >
-            {RATES.map((rate) => (
+            {RATES.map((rate) => {
+              const active = playbackRate === rate;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => onChangeRate(rate)}
+                  aria-pressed={active}
+                  className={`relative px-2 py-1 font-mono-tabular text-[11px] rounded transition-colors ${
+                    active ? 'text-[#F8FAFC] font-semibold' : 'text-[#64748B] hover:text-[#CBD5E1]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="playback-rate-pill"
+                      transition={snappySpring}
+                      className="absolute inset-0 rounded bg-[#1E2631] border border-[#334155]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{rate}x</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Radix Slider audio output gain control */}
+          <div className="hidden sm:inline-flex items-center gap-2 rounded-md border border-[#232B36] bg-[#090C11] px-2.5 py-1">
+            <Tooltip content={volume === 0 ? 'Unmute audio' : 'Mute audio'}>
               <button
-                key={rate}
                 type="button"
-                onClick={() => onChangeRate(rate)}
-                className={`px-2 py-0.5 font-mono-tabular text-[11px] rounded transition-colors ${
-                  playbackRate === rate
-                    ? 'bg-[#232A34] text-[#F1F5F9] font-semibold'
-                    : 'text-[#64748B] hover:text-[#94A3B8]'
-                }`}
+                onClick={toggleMute}
+                aria-label={volume === 0 ? 'Unmute audio' : 'Mute audio'}
+                className="text-[#94A3B8] hover:text-[#F8FAFC] transition-colors"
               >
-                {rate}x
+                {volume === 0 ? (
+                  <VolumeX className="h-3.5 w-3.5 text-[#FF5A67]" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-[#2EE6A6]" aria-hidden="true" />
+                )}
               </button>
-            ))}
+            </Tooltip>
+            <div className="w-16">
+              <Slider
+                aria-label="Output volume"
+                min={0}
+                max={100}
+                step={5}
+                value={[Math.round(volume * 100)]}
+                onValueChange={(vals) => {
+                  const v = vals[0];
+                  if (v !== undefined) onChangeVolume(v / 100);
+                }}
+              />
+            </div>
+            <span className="font-mono-tabular text-[10px] text-[#94A3B8] w-7 text-right">
+              {Math.round(volume * 100)}%
+            </span>
           </div>
 
           {source && (
-            <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-[#94A3B8] truncate max-w-[260px]">
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-[#94A3B8] truncate max-w-[210px] pl-1">
               <Waves className="h-3.5 w-3.5 text-[#4CC9F0] shrink-0" aria-hidden="true" />
               <span className="truncate font-medium text-[#E2E8F0]">{source.title}</span>
             </span>
           )}
         </div>
 
-        {/* Layer toggle chips */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { label: 'Pace', active: showPace, color: '#2EE6A6', toggle: () => setShowPace((v) => !v) },
-            { label: 'Pitch F0', active: showPitch, color: '#4CC9F0', toggle: () => setShowPitch((v) => !v) },
-            { label: 'Fillers', active: showFillers, color: '#FF5A67', toggle: () => setShowFillers((v) => !v) },
-            { label: 'Pauses', active: showPauses, color: '#F5A623', toggle: () => setShowPauses((v) => !v) },
-          ].map((layer) => (
-            <button
-              key={layer.label}
-              type="button"
-              onClick={layer.toggle}
-              aria-pressed={layer.active}
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 font-mono-tabular text-[11px] transition-colors ${
-                layer.active
-                  ? 'border-[#323C4A] bg-[#181E26] text-[#F1F5F9]'
-                  : 'border-[#232A34] bg-[#0B0D10] text-[#64748B]'
-              }`}
-            >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: layer.active ? layer.color : '#334155' }}
-                aria-hidden="true"
-              />
-              {layer.label}
-            </button>
+        {/* Accessible Radix Switch layer controls */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {layerToggles.map((layer) => (
+            <Tooltip key={layer.id} content={layer.tip}>
+              <div className="inline-flex items-center gap-1.5">
+                <Switch
+                  id={layer.id}
+                  checked={layer.checked}
+                  tone={layer.tone}
+                  onCheckedChange={layer.onChange}
+                />
+                <label
+                  htmlFor={layer.id}
+                  className={`cursor-pointer select-none font-mono-tabular text-[11px] transition-colors ${
+                    layer.checked ? 'text-[#E2E8F0]' : 'text-[#64748B]'
+                  }`}
+                >
+                  {layer.label}
+                </label>
+              </div>
+            </Tooltip>
           ))}
         </div>
       </div>
 
-      {/* Stage 2 Whisper progress / error banner (Stage 1 DSP stays visible underneath) */}
-      {(jobState.status === 'loading-model' ||
-        jobState.status === 'transcribing' ||
-        jobState.status === 'error') && (
-        <div className="border-b border-[#232A34] bg-[#0F141C] px-3 sm:px-4 py-2">
-          {jobState.status === 'loading-model' && (
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
-                <span className="text-[#F5A623] inline-flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-                  Stage 2 · Downloading Xenova/whisper-tiny.en ({jobState.backend.toUpperCase()})
-                </span>
-                <span className="text-[#94A3B8]">
-                  {jobState.file} · {jobState.progressPct}%
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-[#1C232E] overflow-hidden">
-                <div
-                  className="h-full bg-[#F5A623] transition-all duration-200"
-                  style={{ width: `${Math.max(4, jobState.progressPct)}%` }}
-                />
-              </div>
-              {jobState.note && (
-                <p className="text-[11px] text-[#94A3B8] font-mono-tabular">{jobState.note}</p>
+      {/* Stage 2 Whisper progress / error banner */}
+      <AnimatePresence initial={false}>
+        {(jobState.status === 'loading-model' ||
+          jobState.status === 'transcribing' ||
+          jobState.status === 'error') && (
+          <motion.div
+            key={jobState.status}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={snappySpring}
+            className="overflow-hidden border-b border-[#232B36] bg-[#0E131B]"
+          >
+            <div className="px-3 sm:px-4 py-2">
+              {jobState.status === 'loading-model' && (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
+                    <span className="text-[#F5A623] inline-flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                      Stage 2 · Downloading Xenova/whisper-tiny.en ({jobState.backend.toUpperCase()})
+                    </span>
+                    <span className="text-[#94A3B8]">
+                      {jobState.file} · {jobState.progressPct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#1C232E] overflow-hidden">
+                    <div
+                      className="h-full bg-[#F5A623] transition-all duration-200"
+                      style={{ width: `${Math.max(4, jobState.progressPct)}%` }}
+                    />
+                  </div>
+                  {jobState.note && (
+                    <p className="text-[11px] text-[#94A3B8] font-mono-tabular">{jobState.note}</p>
+                  )}
+                </div>
+              )}
+
+              {jobState.status === 'transcribing' && (
+                <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular">
+                  <span className="text-[#4CC9F0] inline-flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                    Stage 1 DSP Ready · Running local Whisper word-timestamp alignment on{' '}
+                    {jobState.backend.toUpperCase()}...
+                  </span>
+                  <span className="text-[#64748B]">Browser Web Worker</span>
+                </div>
+              )}
+
+              {jobState.status === 'error' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[#FF7A85] inline-flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Whisper Worker Error: {jobState.message}</span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button variant="danger" size="xs" onClick={() => onRetryWhisper()}>
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Retry
+                    </Button>
+                    <Button variant="secondary" size="xs" onClick={() => onRetryWhisper('wasm')}>
+                      Use WASM q8
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
-          )}
-
-          {jobState.status === 'transcribing' && (
-            <div className="flex items-center justify-between gap-2 text-xs font-mono-tabular">
-              <span className="text-[#4CC9F0] inline-flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-                Stage 1 DSP Ready · Running local Whisper word-timestamp alignment on{' '}
-                {jobState.backend.toUpperCase()}...
-              </span>
-              <span className="text-[#64748B]">Browser Web Worker</span>
-            </div>
-          )}
-
-          {jobState.status === 'error' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[#FF5A67] inline-flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Whisper Worker Error: {jobState.message}</span>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onRetryWhisper()}
-                  className="inline-flex items-center gap-1 rounded border border-[#FF5A67]/50 bg-[#FF5A67]/15 px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#FF5A67] hover:bg-[#FF5A67]/25"
-                >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  Retry
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onRetryWhisper('wasm')}
-                  className="inline-flex items-center gap-1 rounded border border-[#323C4A] bg-[#181E26] px-2.5 py-1 font-mono-tabular text-[11px] text-[#E2E8F0] hover:border-[#4CC9F0]"
-                >
-                  Use WASM q8
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* HiDPI Canvas 2D Container */}
       <div ref={containerRef} className="relative w-full select-none">
@@ -625,17 +729,19 @@ export function DawTimelineCanvas({
           aria-label="Interactive speech waveform, rolling pace heatmap, pitch contour, and filler word pins"
         />
 
-        {/* Floating tooltip for hovered filler pin */}
+        {/* Floating hover readout for filler pin */}
         {hoveredPin && (
           <div
-            className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-md border border-[#FF5A67]/60 bg-[#13171D]/95 px-2.5 py-1.5 shadow-xl"
+            className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-md border border-[#FF5A67]/60 bg-[#12171F]/96 px-2.5 py-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.65)]"
             style={{
-              left: `${Math.max(84, Math.min(canvasWidth - 84, hoveredPin.x))}px`,
+              left: `${Math.max(88, Math.min(canvasWidth - 88, hoveredPin.x))}px`,
               top: `${Math.max(4, hoveredPin.y + 14)}px`,
             }}
           >
             <div className="flex items-center gap-2 font-mono-tabular text-xs">
-              <span className="font-semibold text-[#FF5A67]">&ldquo;{hoveredPin.filler.phrase}&rdquo;</span>
+              <span className="font-semibold text-[#FF7A85]">
+                &ldquo;{hoveredPin.filler.phrase}&rdquo;
+              </span>
               <span className="text-[#94A3B8]">{formatTime(hoveredPin.filler.startSec)}</span>
             </div>
             <p className="text-[10px] text-[#94A3B8] mt-0.5">Click pin to play from -0.8s</p>
@@ -644,7 +750,7 @@ export function DawTimelineCanvas({
       </div>
 
       {/* Bottom signal legend & acoustic health telemetry */}
-      <div className="border-t border-[#232A34] bg-[#0E1116] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#94A3B8]">
+      <div className="border-t border-[#232B36] bg-[#0C1016] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#94A3B8]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-3 rounded-[1px] bg-[#2EE6A6]" /> Ideal 110-165 WPM
@@ -662,27 +768,33 @@ export function DawTimelineCanvas({
 
         {dsp && (
           <div className="flex flex-wrap items-center gap-3 text-[#94A3B8]">
-            <span>
-              SNR:{' '}
-              <strong className={dsp.snrDb < 10 ? 'text-[#FF5A67]' : 'text-[#E2E8F0]'}>
-                {dsp.snrDb.toFixed(1)} dB
-              </strong>
-            </span>
-            <span>
-              CLIP:{' '}
-              <strong className={dsp.clippingRatio > 0.005 ? 'text-[#F5A623]' : 'text-[#E2E8F0]'}>
-                {(dsp.clippingRatio * 100).toFixed(2)}%
-              </strong>
-            </span>
-            <span>
-              F0:{' '}
-              <strong className="text-[#4CC9F0]">
-                {dsp.pitchStats.medianHz ? `${Math.round(dsp.pitchStats.medianHz)} Hz` : 'n/a'}
-              </strong>
-            </span>
+            <Tooltip content="Estimated speech-to-noise ratio (90th vs 12th percentile frame RMS). Clips under 14 dB degrade Whisper accuracy.">
+              <span className="cursor-help">
+                SNR:{' '}
+                <strong className={dsp.snrDb < 14 ? 'text-[#F5A623]' : 'text-[#E2E8F0]'}>
+                  {dsp.snrDb.toFixed(1)} dB
+                </strong>
+              </span>
+            </Tooltip>
+            <Tooltip content="Percentage of samples reaching >= 97% full-scale amplitude (mic clipping distortion).">
+              <span className="cursor-help">
+                CLIP:{' '}
+                <strong className={dsp.clippingRatio > 0.005 ? 'text-[#F5A623]' : 'text-[#E2E8F0]'}>
+                  {(dsp.clippingRatio * 100).toFixed(2)}%
+                </strong>
+              </span>
+            </Tooltip>
+            <Tooltip content="Median voiced fundamental frequency estimated by YIN autocorrelation.">
+              <span className="cursor-help">
+                F0:{' '}
+                <strong className="text-[#4CC9F0]">
+                  {dsp.pitchStats.medianHz ? `${Math.round(dsp.pitchStats.medianHz)} Hz` : 'n/a'}
+                </strong>
+              </span>
+            </Tooltip>
           </div>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

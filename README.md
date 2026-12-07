@@ -72,6 +72,6 @@ pnpm run generate:samples
 
 ## Credits & AI Assistance Disclosure
 
-- **Core Stack:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons, Web Audio API, and `@huggingface/transformers` (`Xenova/whisper-tiny.en` on ONNX Runtime Web).
+- **Core Stack:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Radix UI Primitives (`radix-ui`), Motion physics springs (`motion/react`), Lucide Icons, Web Audio API, and `@huggingface/transformers` (`Xenova/whisper-tiny.en` on ONNX Runtime Web).
 - **Privacy:** Zero backend servers, zero analytics scripts, and zero audio bytes leave the user's browser tab.
 - **Hackathon Disclosure:** AI coding assistants were used to accelerate project scaffolding, unit test authoring, and UI implementation. Every DSP calculation, Whisper Web Worker inference run, WER benchmark, and responsive layout check was verified directly against the built production application in a real browser.

@@ -479,7 +479,9 @@ export function generateTightenedScript(
 
     const next = kept[i + 1];
     const skippedFillerAfter = next !== undefined && next.index > word.index + 1;
+    const skippedFillerWordCount = next ? Math.max(0, next.index - word.index - 1) : 0;
     const skippedFillerBefore = i > 0 ? word.index > (kept[i - 1]?.index ?? -1) + 1 : word.index > 0;
+    const hadCommaBeforeFiller = skippedFillerAfter && /[,;]$/.test(word.text);
 
     // Strip orphaned commas adjacent to removed filler phrases (e.g. "how, like, our" -> "how our").
     let cleanedText = word.text;
@@ -501,6 +503,9 @@ export function generateTightenedScript(
       next !== undefined &&
       pauses.some((p) => p.startSec >= word.endSec - 0.15 && p.endSec <= next.startSec + 0.15);
 
+    const isClauseBreakAtFillerCluster =
+      currentBeat.length >= 10 && hadCommaBeforeFiller && skippedFillerWordCount >= 2;
+
     const isClauseBreakAtLimit =
       currentBeat.length >= 14 &&
       ([',', ';'].some((ch) => cleanedText.endsWith(ch)) ||
@@ -512,6 +517,7 @@ export function generateTightenedScript(
       hasTerminalPunct ||
       coincidesWithPause ||
       gapToNext >= 0.85 ||
+      isClauseBreakAtFillerCluster ||
       isClauseBreakAtLimit ||
       currentBeat.length >= 19
     ) {
