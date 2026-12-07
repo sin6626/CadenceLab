@@ -473,6 +473,27 @@ export function generateTightenedScript(
     currentBeat = [];
   };
 
+  const MIN_ORPHAN_WORDS = 5;
+
+  const wordsUntilNextNaturalStop = (fromKeptIdx: number): number => {
+    let count = 0;
+    for (let k = fromKeptIdx; k < kept.length; k++) {
+      const w = kept[k];
+      if (!w) break;
+      count++;
+      if (/[.!?]$/.test(w.text)) break;
+      const nxt = kept[k + 1];
+      if (nxt) {
+        const hasRealPause = pauses.some(
+          (p) => p.startSec >= w.endSec - 0.15 && p.endSec <= nxt.startSec + 0.15,
+        );
+        const consecutiveGap = nxt.index === w.index + 1 ? nxt.startSec - w.endSec : 0;
+        if (hasRealPause || consecutiveGap >= 0.85) break;
+      }
+    }
+    return count;
+  };
+
   for (let i = 0; i < kept.length; i++) {
     const word = kept[i];
     if (!word) continue;
@@ -503,15 +524,21 @@ export function generateTightenedScript(
       next !== undefined &&
       pauses.some((p) => p.startSec >= word.endSec - 0.15 && p.endSec <= next.startSec + 0.15);
 
+    const remainingBeforeStop = next ? wordsUntilNextNaturalStop(i + 1) : 0;
+    const hasEnoughTail = remainingBeforeStop >= MIN_ORPHAN_WORDS;
+
     const isClauseBreakAtFillerCluster =
-      currentBeat.length >= 10 && hadCommaBeforeFiller && skippedFillerWordCount >= 2;
+      hasEnoughTail && currentBeat.length >= 10 && hadCommaBeforeFiller && skippedFillerWordCount >= 2;
 
     const isClauseBreakAtLimit =
+      hasEnoughTail &&
       currentBeat.length >= 14 &&
       ([',', ';'].some((ch) => cleanedText.endsWith(ch)) ||
         ['and', 'because', 'when', 'while', 'which', 'so', 'but'].includes(
           next?.normalized ?? '',
         ));
+
+    const hitHardLimitWithoutOrphan = hasEnoughTail && currentBeat.length >= 20;
 
     if (
       hasTerminalPunct ||
@@ -519,7 +546,7 @@ export function generateTightenedScript(
       gapToNext >= 0.85 ||
       isClauseBreakAtFillerCluster ||
       isClauseBreakAtLimit ||
-      currentBeat.length >= 19
+      hitHardLimitWithoutOrphan
     ) {
       flushBeat();
     }

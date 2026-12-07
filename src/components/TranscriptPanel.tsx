@@ -209,8 +209,8 @@ export function TranscriptPanel({
                 </div>
               )}
 
-              {/* Word tokens */}
-              <div className="text-[15px] leading-8 text-[#CBD5E1] flex flex-wrap gap-x-1 gap-y-1 max-h-[340px] overflow-y-auto pr-1">
+              {/* Word tokens: flow naturally on mobile without mid-line clipping */}
+              <div className="text-[15px] leading-8 text-[#CBD5E1] flex flex-wrap gap-x-1 gap-y-1 lg:max-h-[420px] lg:overflow-y-auto lg:pr-1">
                 {cadence.words.map((word) => {
                   const isActive =
                     currentTimeSec >= word.startSec && currentTimeSec <= word.endSec + 0.08;
@@ -323,7 +323,7 @@ export function TranscriptPanel({
                 </div>
               </div>
 
-              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 lg:max-h-[420px] lg:overflow-y-auto lg:pr-1">
                 {cadence.tightened.beats.map((beat, idx) => (
                   <div key={idx} className="space-y-2">
                     <p className="rounded-md border border-[#232B36] bg-[#0B0E14] px-3 py-2.5 text-sm leading-relaxed text-[#E2E8F0]">

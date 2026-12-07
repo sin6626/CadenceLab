@@ -130,6 +130,47 @@ describe('Cadence analysis engine', () => {
     expect(rewritten.script).toContain('Privacy matters.');
   });
 
+  it('never creates short orphan beat cards when stripping filler clusters from thesis defense speech', () => {
+    const tokens = [
+      'So,', 'um,', 'for', 'my', 'thesis', 'defense,', 'I', 'basically', 'want', 'to', 'show',
+      'how,', 'like,', 'our', 'local', 'cache', 'cuts', 'memory', 'overhead,', 'actually,',
+      'you', 'know,', 'the', 'cold', 'start', 'was', 'sort', 'of', 'slow.',
+      'Uh,', 'sorry,', 'let', 'me', 'find', 'that', 'slide.',
+      'Basically,', 'like,', 'once', 'the', 'weights', 'stay', 'cached,', 'the', 'second', 'run',
+      'finishes', 'fast,', 'you', 'know,', 'with', 'zero', 'server', 'upload.',
+    ];
+
+    const raw: RawWhisperChunk[] = tokens.map((text, idx) => ({
+      text,
+      // Simulate real 2.4s stall before "Uh," (idx 29)
+      timestamp: [
+        idx >= 29 ? 2.4 + idx * 0.35 : idx * 0.35,
+        (idx >= 29 ? 2.4 + idx * 0.35 : idx * 0.35) + 0.28,
+      ],
+    }));
+
+    const dsp = makeMockDsp({
+      durationSec: 23,
+      stallCount: 1,
+      pauses: [{ startSec: 10.1, endSec: 12.5, durationSec: 2.4, kind: 'stall' }],
+    });
+    const cadence = analyzeCadence({
+      transcriptText: tokens.join(' '),
+      rawChunks: raw,
+      dsp,
+    });
+
+    expect(cadence.tightened.beats).toEqual([
+      'So for my thesis defense, I want to show how our local cache cuts memory overhead.',
+      'The cold start was slow.',
+      'Sorry, let me find that slide.',
+      'Once the weights stay cached, the second run finishes fast with zero server upload.',
+    ]);
+    for (const beat of cadence.tightened.beats) {
+      expect(beat.split(/\s+/).length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
   it('computes exact Word Error Rate and alignment diffs', () => {
     const exact = computeWer('Hello local Whisper!', 'hello local whisper');
     expect(exact.wer).toBe(0);

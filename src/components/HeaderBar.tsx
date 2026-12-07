@@ -51,7 +51,7 @@ export function HeaderBar({
               </h1>
               <Badge tone="neutral">v1.0</Badge>
             </div>
-            <p className="text-xs text-[#94A3B8] truncate">
+            <p className="text-[11px] sm:text-xs text-[#94A3B8] leading-snug">
               Browser-local AI speech &amp; pitch diagnostic workstation
             </p>
           </div>

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { ArrowLeftRight, BookmarkPlus, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import type { TakeSnapshot } from '../types';
 import { computeTakeDelta } from '../lib/analysis/cadence';
@@ -136,73 +136,65 @@ export function ComparePanel({
         />
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {deltaRows.length > 0 ? (
-          <motion.div
-            key={`${takeA?.id}-${takeB?.id}`}
-            variants={panelMotionVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={smoothSpring}
-            className="overflow-x-auto rounded-lg border border-[#232B36]"
-          >
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#0D1016] border-b border-[#232B36] font-mono-tabular text-[11px] uppercase tracking-wider text-[#94A3B8]">
-                  <th className="py-2.5 px-3">Metric</th>
-                  <th className="py-2.5 px-3">Take A (Baseline)</th>
-                  <th className="py-2.5 px-3">Take B (Retry)</th>
-                  <th className="py-2.5 px-3 text-right">Delta (B - A)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#232B36] font-mono-tabular text-xs">
-                {deltaRows.map((row) => {
-                  const deltaColor =
-                    row.improved === true
-                      ? 'text-[#2EE6A6]'
-                      : row.improved === false
-                        ? 'text-[#FF5A67]'
-                        : 'text-[#94A3B8]';
+      {deltaRows.length > 0 ? (
+        <motion.div
+          key={`${takeA?.id}-${takeB?.id}`}
+          variants={panelMotionVariants}
+          initial="initial"
+          animate="animate"
+          transition={smoothSpring}
+          className="overflow-x-auto rounded-lg border border-[#232B36]"
+        >
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#0D1016] border-b border-[#232B36] font-mono-tabular text-[11px] uppercase tracking-wider text-[#94A3B8]">
+                <th className="py-2.5 px-3">Metric</th>
+                <th className="py-2.5 px-3">Take A (Baseline)</th>
+                <th className="py-2.5 px-3">Take B (Retry)</th>
+                <th className="py-2.5 px-3 text-right">Delta (B - A)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#232B36] font-mono-tabular text-xs">
+              {deltaRows.map((row) => {
+                const deltaColor =
+                  row.improved === true
+                    ? 'text-[#2EE6A6]'
+                    : row.improved === false
+                      ? 'text-[#FF5A67]'
+                      : 'text-[#94A3B8]';
 
-                  return (
-                    <tr key={row.metric} className="bg-[#12171F]/70 hover:bg-[#171E28] transition-colors">
-                      <td className="py-2.5 px-3 font-sans text-[#E2E8F0] font-medium">
-                        {row.metric}
-                      </td>
-                      <td className="py-2.5 px-3 text-[#94A3B8]">{row.formattedA}</td>
-                      <td className="py-2.5 px-3 text-[#F8FAFC] font-semibold">{row.formattedB}</td>
-                      <td className={`py-2.5 px-3 text-right font-semibold ${deltaColor}`}>
-                        <span className="inline-flex items-center justify-end gap-1">
-                          {row.improved === true && (
-                            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          {row.improved === false && (
-                            <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          {row.formattedDelta}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="empty-compare"
-            variants={panelMotionVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={smoothSpring}
-            className="rounded-lg border border-dashed border-[#2A3340] bg-[#0D1016]/60 p-5 text-center text-xs text-[#94A3B8]"
-          >
-            Save both Take A and Take B to compute side-by-side cadence deltas.
-          </motion.div>
-        )}
-      </AnimatePresence>
+                return (
+                  <tr
+                    key={row.metric}
+                    className="bg-[#12171F]/70 hover:bg-[#171E28] transition-colors"
+                  >
+                    <td className="py-2.5 px-3 font-sans text-[#E2E8F0] font-medium">
+                      {row.metric}
+                    </td>
+                    <td className="py-2.5 px-3 text-[#94A3B8]">{row.formattedA}</td>
+                    <td className="py-2.5 px-3 text-[#F8FAFC] font-semibold">{row.formattedB}</td>
+                    <td className={`py-2.5 px-3 text-right font-semibold ${deltaColor}`}>
+                      <span className="inline-flex items-center justify-end gap-1">
+                        {row.improved === true && (
+                          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {row.improved === false && (
+                          <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {row.formattedDelta}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </motion.div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-[#2A3340] bg-[#0D1016]/60 p-5 text-center text-xs text-[#94A3B8]">
+          Save both Take A and Take B to compute side-by-side cadence deltas.
+        </div>
+      )}
     </Card>
   );
 }
