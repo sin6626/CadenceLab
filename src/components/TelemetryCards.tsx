@@ -407,9 +407,19 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
         </div>
 
         <p className="mt-3.5 pt-2.5 border-t border-[#EEEBE3] text-[11px] text-[#636976] leading-snug">
-          {cadence && cadence.topFillerCounts.length > 0
-            ? 'Click any chip to jump directly to its first timestamp.'
-            : 'Whisper can smooth soft hesitations; inspect pause bands alongside text.'}
+          {cadence && cadence.fusion.acousticHesitations.length > 0 ? (
+            <>
+              <span className="font-mono-tabular font-semibold text-[#A14B08]">
+                +{cadence.fusion.acousticHesitations.length} acoustic hesitation
+                {cadence.fusion.acousticHesitations.length === 1 ? '' : 's'}
+              </span>{' '}
+              caught in un-transcribed gaps (amber diamonds on timeline).
+            </>
+          ) : cadence && cadence.topFillerCounts.length > 0 ? (
+            'Click any chip to jump directly to its first timestamp.'
+          ) : (
+            'Whisper can smooth soft hesitations; acoustic fusion scans un-transcribed gaps.'
+          )}
         </p>
       </Card>
 

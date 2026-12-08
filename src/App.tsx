@@ -477,6 +477,17 @@ export function App() {
     }
   }, []);
 
+  const handleAuditionMoment = useCallback(
+    (startSec: number, rate: 0.75 | 1) => {
+      setPlaybackRate(rate);
+      if (audioRef.current) {
+        audioRef.current.playbackRate = rate;
+      }
+      handleSeek(startSec, true);
+    },
+    [handleSeek],
+  );
+
   // Global DAW keyboard transport shortcuts (Space play/pause, Left/Right seek ±2s)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -690,6 +701,7 @@ export function App() {
                       activeBackend={activeBackend}
                       currentTimeSec={currentTimeSec}
                       onSeek={handleSeek}
+                      onAuditionMoment={handleAuditionMoment}
                     />
                   </motion.div>
                 </TabsContent>

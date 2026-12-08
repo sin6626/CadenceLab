@@ -213,9 +213,22 @@ export function FailureLabPanel({
             </p>
           </div>
           <p className="text-[11px] text-[#3E434D] pt-3 border-t border-[#EEEBE3] leading-relaxed">
-            <strong className="text-[#141518]">Mitigation:</strong> CadenceLab pairs lexical filler
-            tagging with raw Web Audio pause/stall segmentation so hesitation gaps stay visible even
-            when Whisper cleans text.
+            <strong className="text-[#141518]">Mitigation:</strong> CadenceLab runs cross-modal
+            acoustic-lexical fusion over un-transcribed gaps (YIN voicing clarity + flat F0
+            stability) to flag hidden vocal hesitations as amber diamonds alongside pause bands
+            {cadence ? (
+              <>
+                {' '}
+                —{' '}
+                <span className="font-mono-tabular font-semibold text-[#A14B08]">
+                  {cadence.fusion.acousticHesitations.length} acoustic hesitation
+                  {cadence.fusion.acousticHesitations.length === 1 ? '' : 's'}
+                </span>{' '}
+                caught on this clip.
+              </>
+            ) : (
+              '.'
+            )}
           </p>
         </Card>
 
@@ -223,7 +236,7 @@ export function FailureLabPanel({
           <div className="space-y-2.5">
             <Badge tone="amber">
               <AlertOctagon className="h-3 w-3" aria-hidden="true" />
-              02 · Low-SNR &amp; clipping drift
+              02 · Low-SNR &amp; muffled jargon drift
             </Badge>
             <h4 className="font-display text-sm font-semibold text-[#141518]">
               Rapid domain jargon degrades under noise
@@ -233,13 +246,14 @@ export function FailureLabPanel({
               <code className="font-mono-tabular text-[#141518] bg-[#F2F0EA] px-1 py-0.5 rounded">
                 whisper-tiny.en
               </code>{' '}
-              (~39M params), low-SNR background chatter and clipped mics distort technical terms
-              (such as &ldquo;WebGPU&rdquo; or &ldquo;autocorrelation&rdquo;) and skew WPM counts.
+              (~39M params), low-SNR background chatter, muffled vocals, or clipped mics distort
+              technical terms (such as &ldquo;WebGPU&rdquo; or &ldquo;autocorrelation&rdquo;) and
+              skew WPM counts.
             </p>
           </div>
           <p className="text-[11px] text-[#3E434D] pt-3 border-t border-[#EEEBE3] leading-relaxed">
             <strong className="text-[#141518]">Mitigation:</strong> Live SNR (dB) and clipping (%)
-            meters flag degraded clips with a{' '}
+            meters monitor distortion and flag degraded clips with a{' '}
             <code className="font-mono-tabular font-semibold text-[#A14B08] bg-[#FFFBEB] px-1 py-0.5 rounded">
               LOW SNR CAUTION
             </code>{' '}
@@ -287,7 +301,9 @@ export function FailureLabPanel({
             <code className="font-mono-tabular text-[#141518] bg-[#F2F0EA] px-1 py-0.5 rounded">
               @huggingface/transformers
             </code>{' '}
-            inside a dedicated Web Worker with WebGPU acceleration and automatic WASM q8 fallback.
+            inside a dedicated Web Worker with WebGPU acceleration and automatic WASM q8 fallback,
+            then fuses word timestamps with 50 ms YIN F0 and 25 ms RMS frames in under 3 ms to
+            catch un-transcribed vocal hesitations, rushed monotone bursts, and statement uptalk.
           </p>
           {activeBackend && (
             <p className="font-mono-tabular text-[11px] text-[#4B505B] pt-1">

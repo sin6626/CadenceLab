@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type {
+  AcousticHesitation,
   AudioSource,
   CadenceAnalysis,
   DspAnalysis,
@@ -42,10 +43,40 @@ interface DawTimelineCanvasProps {
   readonly onRetryWhisper: (preferredBackend?: WhisperBackend) => void;
 }
 
-interface PinHitbox {
-  readonly filler: FillerEvent;
-  readonly x: number;
-  readonly y: number;
+type TimelinePinHitbox =
+  | {
+      readonly kind: 'filler';
+      readonly filler: FillerEvent;
+      readonly x: number;
+      readonly y: number;
+    }
+  | {
+      readonly kind: 'hesitation';
+      readonly hesitation: AcousticHesitation;
+      readonly x: number;
+      readonly y: number;
+    };
+
+function drawHollowDiamond(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  fill: string,
+  stroke: string,
+  lineWidth: number,
+) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - radius);
+  ctx.lineTo(cx + radius, cy);
+  ctx.lineTo(cx, cy + radius);
+  ctx.lineTo(cx - radius, cy);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
 }
 
 const PACE_COLORS: Record<PaceZone, string> = {
@@ -92,7 +123,7 @@ export function DawTimelineCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const staticCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const playedWaveCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const pinHitboxesRef = useRef<PinHitbox[]>([]);
+  const pinHitboxesRef = useRef<TimelinePinHitbox[]>([]);
   const lastNonZeroVolRef = useRef(1);
   const playheadRafRef = useRef<number | null>(null);
   const renderDynamicRef = useRef<(playTimeSec: number) => void>(() => {});
@@ -108,9 +139,23 @@ export function DawTimelineCanvas({
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
-  const [hoveredPin, setHoveredPin] = useState<PinHitbox | null>(null);
+  const [hoveredPin, setHoveredPin] = useState<TimelinePinHitbox | null>(null);
+  const [transcribeElapsedSec, setTranscribeElapsedSec] = useState(0);
 
   const durationSec = dsp?.durationSec ?? 0;
+
+  useEffect(() => {
+    if (jobState.status !== 'transcribing') {
+      setTranscribeElapsedSec(0);
+      return;
+    }
+    const updateElapsed = () => {
+      setTranscribeElapsedSec(Math.max(0, (performance.now() - jobState.startedAt) / 1000));
+    };
+    updateElapsed();
+    const timerId = window.setInterval(updateElapsed, 100);
+    return () => window.clearInterval(timerId);
+  }, [jobState]);
 
   useEffect(() => {
     if (volume > 0.02) {
@@ -141,13 +186,19 @@ export function DawTimelineCanvas({
 
     const updateSize = () => {
       const nextWidth = Math.max(280, Math.floor(el.clientWidth));
-      setCanvasWidth(nextWidth);
+      setCanvasWidth((prev) => (prev === nextWidth ? prev : nextWidth));
     };
     updateSize();
+    const rafId = requestAnimationFrame(updateSize);
 
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener('resize', updateSize);
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
   }, []);
 
   const pitchBounds = useMemo(() => {
@@ -446,14 +497,35 @@ export function DawTimelineCanvas({
       drawPitchCurve(pCtx, false);
     }
 
-    // 7. Editorial red-pen filler pins (vermilion pinhead + crisp hairline drop)
-    const hitboxes: PinHitbox[] = [];
-    if (showFillers && cadence && cadence.fillers.length > 0) {
+    // 7. Editorial red-pen filler pins + cross-modal amber hollow diamond acoustic hesitations
+    const hitboxes: TimelinePinHitbox[] = [];
+    if (showFillers && cadence) {
+      type CombinedMarker =
+        | { readonly kind: 'filler'; readonly startSec: number; readonly filler: FillerEvent }
+        | {
+            readonly kind: 'hesitation';
+            readonly startSec: number;
+            readonly hesitation: AcousticHesitation;
+          };
+
+      const markers: CombinedMarker[] = [
+        ...cadence.fillers.map((filler) => ({
+          kind: 'filler' as const,
+          startSec: filler.startSec,
+          filler,
+        })),
+        ...cadence.fusion.acousticHesitations.map((hesitation) => ({
+          kind: 'hesitation' as const,
+          startSec: hesitation.startSec,
+          hesitation,
+        })),
+      ].sort((a, b) => a.startSec - b.startSec);
+
       let lastPinX = -100;
       let stagger = false;
 
-      for (const filler of cadence.fillers) {
-        const x = Math.max(10, Math.min(canvasWidth - 10, timeToX(filler.startSec)));
+      for (const marker of markers) {
+        const x = Math.max(10, Math.min(canvasWidth - 10, timeToX(marker.startSec)));
         if (x - lastPinX < 18) {
           stagger = !stagger;
         } else {
@@ -463,29 +535,45 @@ export function DawTimelineCanvas({
 
         const pinY = pinLaneTop + (stagger ? 17 : 8);
 
-        sCtx.strokeStyle = 'rgba(229, 72, 31, 0.36)';
-        sCtx.lineWidth = 1;
-        sCtx.beginPath();
-        sCtx.moveTo(x, pinY + 5);
-        sCtx.lineTo(x, waveBottom);
-        sCtx.stroke();
+        if (marker.kind === 'filler') {
+          sCtx.strokeStyle = 'rgba(229, 72, 31, 0.36)';
+          sCtx.lineWidth = 1;
+          sCtx.beginPath();
+          sCtx.moveTo(x, pinY + 5);
+          sCtx.lineTo(x, waveBottom);
+          sCtx.stroke();
 
-        sCtx.save();
-        sCtx.shadowColor = 'rgba(229, 72, 31, 0.25)';
-        sCtx.shadowBlur = 4;
-        sCtx.fillStyle = '#E5481F';
-        sCtx.beginPath();
-        sCtx.arc(x, pinY, 4.4, 0, Math.PI * 2);
-        sCtx.fill();
-        sCtx.restore();
+          sCtx.save();
+          sCtx.shadowColor = 'rgba(229, 72, 31, 0.25)';
+          sCtx.shadowBlur = 4;
+          sCtx.fillStyle = '#E5481F';
+          sCtx.beginPath();
+          sCtx.arc(x, pinY, 4.4, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.restore();
 
-        sCtx.strokeStyle = '#FFFFFF';
-        sCtx.lineWidth = 1.75;
-        sCtx.beginPath();
-        sCtx.arc(x, pinY, 4.4, 0, Math.PI * 2);
-        sCtx.stroke();
+          sCtx.strokeStyle = '#FFFFFF';
+          sCtx.lineWidth = 1.75;
+          sCtx.beginPath();
+          sCtx.arc(x, pinY, 4.4, 0, Math.PI * 2);
+          sCtx.stroke();
 
-        hitboxes.push({ filler, x, y: pinY });
+          hitboxes.push({ kind: 'filler', filler: marker.filler, x, y: pinY });
+        } else {
+          sCtx.save();
+          sCtx.strokeStyle = 'rgba(217, 119, 6, 0.42)';
+          sCtx.lineWidth = 1;
+          sCtx.setLineDash([2.5, 2.5]);
+          sCtx.beginPath();
+          sCtx.moveTo(x, pinY + 5.5);
+          sCtx.lineTo(x, waveBottom);
+          sCtx.stroke();
+          sCtx.setLineDash([]);
+          sCtx.restore();
+
+          drawHollowDiamond(sCtx, x, pinY, 5.2, '#FAF9F5', '#D97706', 1.9);
+          hitboxes.push({ kind: 'hesitation', hesitation: marker.hesitation, x, y: pinY });
+        }
       }
     }
     pinHitboxesRef.current = hitboxes;
@@ -543,23 +631,38 @@ export function DawTimelineCanvas({
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      // Highlight hovered filler pin interactively
+      // Highlight hovered filler or acoustic hesitation pin interactively
       if (hoveredPin && showFillers) {
-        ctx.strokeStyle = 'rgba(229, 72, 31, 0.85)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(hoveredPin.x, hoveredPin.y + 6);
-        ctx.lineTo(hoveredPin.x, waveBottom);
-        ctx.stroke();
+        if (hoveredPin.kind === 'filler') {
+          ctx.strokeStyle = 'rgba(229, 72, 31, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(hoveredPin.x, hoveredPin.y + 6);
+          ctx.lineTo(hoveredPin.x, waveBottom);
+          ctx.stroke();
 
-        ctx.fillStyle = '#C73814';
-        ctx.beginPath();
-        ctx.arc(hoveredPin.x, hoveredPin.y, 6, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = '#C73814';
+          ctx.beginPath();
+          ctx.arc(hoveredPin.x, hoveredPin.y, 6, 0, Math.PI * 2);
+          ctx.fill();
 
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.9)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 2]);
+          ctx.beginPath();
+          ctx.moveTo(hoveredPin.x, hoveredPin.y + 7);
+          ctx.lineTo(hoveredPin.x, waveBottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          drawHollowDiamond(ctx, hoveredPin.x, hoveredPin.y, 6.8, '#FFFBEB', '#B45309', 2.2);
+        }
       }
 
       // Hover crosshair hairline
@@ -663,8 +766,8 @@ export function DawTimelineCanvas({
     };
   }, []);
 
-  const findHitPin = useCallback((x: number, y: number): PinHitbox | null => {
-    let best: PinHitbox | null = null;
+  const findHitPin = useCallback((x: number, y: number): TimelinePinHitbox | null => {
+    let best: TimelinePinHitbox | null = null;
     let bestDist = 14;
     for (const box of pinHitboxesRef.current) {
       const dist = Math.hypot(box.x - x, box.y - y);
@@ -696,7 +799,8 @@ export function DawTimelineCanvas({
 
     const hit = findHitPin(coords.x, coords.y);
     if (hit) {
-      const jumpSec = Math.max(0, hit.filler.startSec - 0.8);
+      const startSec = hit.kind === 'filler' ? hit.filler.startSec : hit.hesitation.startSec;
+      const jumpSec = Math.max(0, startSec - 0.8);
       onSeek(jumpSec, true);
       return;
     }
@@ -961,13 +1065,15 @@ export function DawTimelineCanvas({
               )}
 
               {jobState.status === 'transcribing' && (
-                <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-[#1D4ED8] inline-flex items-center gap-1.5 font-medium">
                     <Sparkles className="h-3.5 w-3.5 animate-pulse text-[#2563EB]" aria-hidden="true" />
                     Web Audio DSP ready · Running on-device Whisper alignment (
                     {jobState.backend.toUpperCase()})...
                   </span>
-                  <span className="font-mono-tabular text-[11px] text-[#636976]">Web Worker</span>
+                  <span className="font-mono-tabular text-[11px] font-medium text-[#4B505B]">
+                    Transcribing locally · {transcribeElapsedSec.toFixed(1)}s
+                  </span>
                 </div>
               )}
 
@@ -1006,24 +1112,42 @@ export function DawTimelineCanvas({
           aria-label="Interactive speech waveform, rolling pace heatmap, pitch contour, and filler word pins"
         />
 
-        {/* Crisp dark-ink floating HUD readout for hovered filler pin OR waveform timestamp + word */}
+        {/* Crisp dark-ink floating HUD readout for hovered filler/hesitation pin OR waveform timestamp + word */}
         {hoveredPin ? (
           <div
             className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg border border-[#272A32] bg-[#141518] px-2.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(20,21,24,0.42)]"
             style={{
-              left: `${Math.max(96, Math.min(canvasWidth - 96, hoveredPin.x))}px`,
+              left: `${Math.max(120, Math.min(canvasWidth - 120, hoveredPin.x))}px`,
               top: `${Math.max(8, hoveredPin.y + 16)}px`,
             }}
           >
-            <div className="flex items-center gap-2 text-xs whitespace-nowrap">
-              <span className="font-semibold text-[#FF9B82] [word-spacing:0.12em]">
-                &ldquo;{formatFillerLabel(hoveredPin.filler.phrase)}&rdquo;
-              </span>
-              <span className="font-mono-tabular text-[11px] text-[#A8B0BC]">
-                {formatTime(hoveredPin.filler.startSec)}
-              </span>
-            </div>
-            <p className="text-[10px] text-[#A8B0BC] mt-0.5">Click pin to play from -0.8s</p>
+            {hoveredPin.kind === 'filler' ? (
+              <>
+                <div className="flex items-center gap-2 text-xs whitespace-nowrap">
+                  <span className="font-semibold text-[#FF9B82] [word-spacing:0.12em]">
+                    &ldquo;{formatFillerLabel(hoveredPin.filler.phrase)}&rdquo;
+                  </span>
+                  <span className="font-mono-tabular text-[11px] text-[#A8B0BC]">
+                    {formatTime(hoveredPin.filler.startSec)}
+                  </span>
+                </div>
+                <p className="text-[10px] text-[#A8B0BC] mt-0.5">Click pin to play from -0.8s</p>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-xs whitespace-nowrap">
+                  <span className="font-semibold text-[#FCD34D]">Acoustic hesitation</span>
+                  <span className="font-mono-tabular text-[11px] text-[#A8B0BC]">
+                    {formatTime(hoveredPin.hesitation.startSec)}
+                  </span>
+                </div>
+                <p className="font-mono-tabular text-[10px] text-[#D1D5DB] mt-0.5 whitespace-nowrap">
+                  {hoveredPin.hesitation.durationSec.toFixed(2)}s · {hoveredPin.hesitation.medianHz}
+                  Hz · un-transcribed by Whisper
+                </p>
+                <p className="text-[10px] text-[#A8B0BC] mt-0.5">Click diamond to play from -0.8s</p>
+              </>
+            )}
           </div>
         ) : (
           hoverInspection && (
@@ -1071,6 +1195,15 @@ export function DawTimelineCanvas({
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3 rounded-full bg-[#2563EB]" /> Pitch F0 (YIN)
           </span>
+          {cadence && cadence.fusion.acousticHesitations.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-[#A14B08] font-medium">
+              <span
+                className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[#D97706] bg-[#FAF9F5]"
+                aria-hidden="true"
+              />
+              Acoustic hesitation ({cadence.fusion.acousticHesitations.length})
+            </span>
+          )}
         </div>
 
         {dsp && (

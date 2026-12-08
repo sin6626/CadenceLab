@@ -117,9 +117,20 @@ export interface PaceBucket {
   readonly zone: PaceZone;
 }
 
+export type ScoreGrade =
+  | 'Broadcast Ready'
+  | 'Strong Cadence'
+  | 'Trim Fillers'
+  | 'Fix Stalls'
+  | 'Ease Pace'
+  | 'Pick Up Pace'
+  | 'Add Inflection'
+  | 'Needs Polish'
+  | 'High Friction';
+
 export interface ScoreBreakdown {
   readonly total: number;
-  readonly grade: 'Broadcast Ready' | 'Strong Cadence' | 'Needs Pacing' | 'High Friction';
+  readonly grade: ScoreGrade;
   readonly paceScore: number;
   readonly fillerScore: number;
   readonly pauseScore: number;
@@ -159,6 +170,37 @@ export interface WerResult {
   readonly diffTokens: readonly WerDiffToken[];
 }
 
+export interface AcousticHesitation {
+  readonly id: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly durationSec: number;
+  readonly medianHz: number;
+  readonly clarity: number;
+  readonly pitchStdSt: number;
+  readonly reason: string;
+}
+
+export type ProsodyCoachingKind = 'rushed-monotone' | 'statement-uptalk' | 'hesitation-cluster';
+
+export interface ProsodyCoachingMoment {
+  readonly id: string;
+  readonly kind: ProsodyCoachingKind;
+  readonly label: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly summary: string;
+  readonly detail: string;
+  readonly auditionRate: 0.75 | 1;
+  readonly actionLabel: string;
+  readonly severity: number;
+}
+
+export interface CrossModalFusion {
+  readonly acousticHesitations: readonly AcousticHesitation[];
+  readonly coachingMoments: readonly ProsodyCoachingMoment[];
+}
+
 export interface CadenceAnalysis {
   readonly transcriptText: string;
   readonly words: readonly TranscriptWord[];
@@ -173,6 +215,7 @@ export interface CadenceAnalysis {
   readonly score: ScoreBreakdown;
   readonly tightened: TightenedRewrite;
   readonly wer: WerResult | null;
+  readonly fusion: CrossModalFusion;
 }
 
 export type WhisperJobState =

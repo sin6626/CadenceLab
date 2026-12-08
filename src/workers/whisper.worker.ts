@@ -13,6 +13,7 @@ import type {
   WorkerInboundMessage,
   WorkerOutboundMessage,
 } from '../types';
+import { createMonotonicProgressCalculator } from './progress';
 
 const MODEL_ID = 'Xenova/whisper-tiny.en';
 
@@ -75,49 +76,19 @@ async function detectWebGpuSupport(): Promise<{ available: boolean; reason?: str
 }
 
 function createProgressTracker(jobId: number | null, backend: WhisperBackend, note?: string) {
-  const fileProgress = new Map<string, { loaded: number; total: number }>();
-  let lastReported = -1;
+  const nextProgress = createMonotonicProgressCalculator(3);
 
   return (info: ProgressInfo) => {
-    if (info.status === 'progress' && info.file) {
-      const total = info.total > 0 ? info.total : 100;
-      fileProgress.set(info.file, { loaded: info.loaded, total });
-      let sumLoaded = 0;
-      let sumTotal = 0;
-      for (const entry of fileProgress.values()) {
-        sumLoaded += entry.loaded;
-        sumTotal += entry.total;
-      }
-      const pct = sumTotal > 0 ? Math.min(99, Math.round((sumLoaded / sumTotal) * 100)) : 0;
-      if (pct !== lastReported) {
-        lastReported = pct;
-        post({
-          type: 'model-progress',
-          jobId,
-          progressPct: pct,
-          file: info.file,
-          backend,
-          note,
-        });
-      }
-    } else if (info.status === 'initiate' && info.file) {
-      if (!fileProgress.has(info.file)) {
-        fileProgress.set(info.file, { loaded: 0, total: 1 });
-      }
-      post({
-        type: 'model-progress',
-        jobId,
-        progressPct: Math.max(2, lastReported),
-        file: info.file,
-        backend,
-        note,
-      });
-    } else if (info.status === 'done' && info.file) {
-      const existing = fileProgress.get(info.file);
-      if (existing) {
-        fileProgress.set(info.file, { loaded: existing.total, total: existing.total });
-      }
-    }
+    const update = nextProgress(info);
+    if (!update || !update.shouldEmit) return;
+    post({
+      type: 'model-progress',
+      jobId,
+      progressPct: update.progressPct,
+      file: update.file,
+      backend,
+      note,
+    });
   };
 }
 

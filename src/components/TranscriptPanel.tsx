@@ -1,10 +1,22 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, Copy, Download, FileCode2, FileText, Pin, Columns2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileCode2,
+  FileText,
+  Pin,
+  Columns2,
+  Play,
+  Sparkles,
+  CheckCircle2,
+} from 'lucide-react';
 import type {
   AudioSource,
   CadenceAnalysis,
   DspAnalysis,
+  ProsodyCoachingKind,
   WhisperBackend,
   WhisperJobState,
 } from '../types';
@@ -14,7 +26,7 @@ import {
   formatMarkdownReport,
   formatTime,
 } from '../lib/analysis/cadence';
-import { Button, Card, Tooltip } from './ui';
+import { Badge, Button, Card, Tooltip } from './ui';
 import { panelMotionVariants, snappySpring } from '../lib/motion';
 
 interface TranscriptPanelProps {
@@ -25,7 +37,14 @@ interface TranscriptPanelProps {
   readonly activeBackend: WhisperBackend | null;
   readonly currentTimeSec: number;
   readonly onSeek: (sec: number, autoPlay?: boolean) => void;
+  readonly onAuditionMoment?: (startSec: number, rate: 0.75 | 1) => void;
 }
+
+const COACHING_BADGE_TONE: Record<ProsodyCoachingKind, 'amber' | 'cyan' | 'coral'> = {
+  'rushed-monotone': 'amber',
+  'statement-uptalk': 'cyan',
+  'hesitation-cluster': 'coral',
+};
 
 type TranscriptViewMode = 'split' | 'original' | 'tightened';
 
@@ -55,6 +74,7 @@ export function TranscriptPanel({
   activeBackend,
   currentTimeSec,
   onSeek,
+  onAuditionMoment,
 }: TranscriptPanelProps) {
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<TranscriptViewMode>('split');
@@ -116,9 +136,81 @@ export function TranscriptPanel({
 
   const showOriginal = viewMode === 'split' || viewMode === 'original';
   const showTightened = viewMode === 'split' || viewMode === 'tightened';
+  const coachingMoments = cadence.fusion.coachingMoments;
+  const coachingGridClass =
+    coachingMoments.length === 1
+      ? 'grid-cols-1'
+      : coachingMoments.length === 2
+        ? 'grid-cols-1 md:grid-cols-2'
+        : 'grid-cols-1 md:grid-cols-3';
 
   return (
     <div className="space-y-3.5">
+      {/* Compact Cross-Modal Acoustic-Lexical Coaching Strip (Whisper timestamps × YIN F0 × RMS) */}
+      <Card
+        variant="elevated"
+        aria-label="Cross-modal coaching moments"
+        className="px-4 py-3 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 text-xs">
+            <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
+            <span className="font-display font-semibold text-[#141518]">
+              Cross-Modal Coaching Moments
+            </span>
+          </div>
+          <span className="font-mono-tabular text-[11px] text-[#636976]">
+            Whisper timestamps × YIN F0 × RMS
+          </span>
+        </div>
+
+        {coachingMoments.length > 0 ? (
+          <div className={`grid gap-2.5 ${coachingGridClass}`}>
+            {coachingMoments.map((moment) => (
+              <button
+                key={moment.id}
+                type="button"
+                onClick={() => {
+                  if (onAuditionMoment) {
+                    onAuditionMoment(moment.startSec, moment.auditionRate);
+                  } else {
+                    onSeek(moment.startSec, true);
+                  }
+                }}
+                className="group text-left rounded-xl border border-[#E6E3DA] bg-[#FAF9F5] hover:bg-white hover:border-[#CFCBC0] hover:shadow-[0_4px_14px_-6px_rgba(20,21,24,0.14)] px-3.5 py-2.5 transition-all space-y-1.5 focus-visible:outline-2 focus-visible:outline-[#0F9D78] focus-visible:outline-offset-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Badge tone={COACHING_BADGE_TONE[moment.kind]}>{moment.label}</Badge>
+                    <span className="font-mono-tabular text-[11px] text-[#636976] truncate">
+                      {formatTime(moment.startSec)}–{formatTime(moment.endSec)}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 shrink-0 rounded-full border border-[#DDDAD0] bg-white px-2 py-0.5 font-mono-tabular text-[10.5px] font-semibold text-[#141518] group-hover:border-[#0F9D78] group-hover:text-[#06694E] transition-colors">
+                    <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                    {moment.actionLabel}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-[#141518] leading-snug">
+                  {moment.summary}
+                </p>
+                <p className="text-[11px] text-[#4B505B] leading-snug line-clamp-2">
+                  {moment.detail}
+                </p>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-lg border border-[#D1FAE5] bg-[#ECFDF5]/65 px-3 py-2 text-xs text-[#06694E]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0F9D78]" aria-hidden="true" />
+            <span>
+              Cross-modal alignment clean: no rushed monotone bursts, statement uptalk spikes, or
+              hidden vocal hesitations detected.
+            </span>
+          </div>
+        )}
+      </Card>
+
       {/* Clean view mode segmented switch */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-xs text-[#4B505B]">
@@ -353,8 +445,8 @@ export function TranscriptPanel({
               </div>
 
               <p className="mt-auto pt-3 border-t border-[#EEEBE3] text-[11px] text-[#636976]">
-                No cloud LLM rewriting. Beats are formatted deterministically from your real
-                transcript so technical terminology stays intact.
+                No cloud LLM rewriting. Beats are formatted deterministically from your local
+                Whisper transcript with zero hallucinated claims.
               </p>
             </Card>
           )}

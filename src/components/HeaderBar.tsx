@@ -93,89 +93,82 @@ export function HeaderBar({
                 aria-label="Inspect local AI runtime and zero-upload privacy"
                 data-testid="privacy-status-pill"
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  {jobState.status === 'idle' && (
-                    <motion.span
-                      key="idle"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={snappySpring}
-                      className="inline-flex items-center gap-1.5 text-[#525866]"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#9CA2AF]" aria-hidden="true" />
-                      <span>Local · Idle</span>
-                    </motion.span>
-                  )}
+                {jobState.status === 'idle' && (
+                  <motion.span
+                    key="idle"
+                    initial={{ opacity: 0.65, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={snappySpring}
+                    className="inline-flex items-center gap-1.5 text-[#525866]"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#9CA2AF]" aria-hidden="true" />
+                    <span>Local · Idle</span>
+                  </motion.span>
+                )}
 
-                  {jobState.status === 'loading-model' && (
-                    <motion.span
-                      key="loading"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={snappySpring}
-                      className="inline-flex items-center gap-1.5 text-[#A14B08]"
-                    >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-[#D97706] animate-pulse"
-                        aria-hidden="true"
-                      />
-                      <span>Local · Loading</span>
-                      <span className="font-mono-tabular text-[11px] font-semibold text-[#B45309]">
-                        {jobState.progressPct}%
-                      </span>
-                    </motion.span>
-                  )}
+                {jobState.status === 'loading-model' && (
+                  <motion.span
+                    key="loading"
+                    initial={{ opacity: 0.65, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={snappySpring}
+                    className="inline-flex items-center gap-1.5 text-[#A14B08]"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#D97706] animate-pulse"
+                      aria-hidden="true"
+                    />
+                    <span>Local · Loading</span>
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[#B45309]">
+                      {jobState.progressPct}%
+                    </span>
+                  </motion.span>
+                )}
 
-                  {jobState.status === 'transcribing' && (
-                    <motion.span
-                      key="transcribing"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={snappySpring}
-                      className="inline-flex items-center gap-1.5 text-[#1D4ED8]"
-                    >
-                      <Cpu className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-                      <span>Local · Analyzing</span>
-                    </motion.span>
-                  )}
+                {jobState.status === 'transcribing' && (
+                  <motion.span
+                    key="transcribing"
+                    initial={{ opacity: 0.65, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={snappySpring}
+                    className="inline-flex items-center gap-1.5 text-[#1D4ED8]"
+                  >
+                    <Cpu className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                    <span>Local · Analyzing</span>
+                  </motion.span>
+                )}
 
-                  {jobState.status === 'ready' && (
-                    <motion.span
-                      key="ready"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={snappySpring}
-                      className="inline-flex items-center gap-1.5"
-                    >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-[#0F9D78] shadow-[0_0_6px_rgba(15,157,120,0.65)]"
-                        aria-hidden="true"
-                      />
-                      <span className="text-[#141518] font-medium">Local · {backendLabel}</span>
-                      <span className="hidden sm:inline font-mono-tabular text-[11px] text-[#636976]">
-                        {Math.round(jobState.inferenceMs)}ms
-                      </span>
-                    </motion.span>
-                  )}
+                {jobState.status === 'ready' && (
+                  <motion.span
+                    key="ready"
+                    initial={{ opacity: 0.65, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={snappySpring}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[#0F9D78] shadow-[0_0_6px_rgba(15,157,120,0.65)]"
+                      aria-hidden="true"
+                    />
+                    <span className="text-[#141518] font-medium">Local · {backendLabel}</span>
+                    <span className="hidden sm:inline font-mono-tabular text-[11px] text-[#636976]">
+                      {Math.round(jobState.inferenceMs)}ms
+                    </span>
+                  </motion.span>
+                )}
 
-                  {jobState.status === 'error' && (
-                    <motion.span
-                      key="error"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -3 }}
-                      transition={snappySpring}
-                      className="inline-flex items-center gap-1.5 text-[#B92B0C]"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Local · Error</span>
-                    </motion.span>
-                  )}
-                </AnimatePresence>
+                {jobState.status === 'error' && (
+                  <motion.span
+                    key="error"
+                    initial={{ opacity: 0.65, y: 2 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={snappySpring}
+                    className="inline-flex items-center gap-1.5 text-[#B92B0C]"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Local · Error</span>
+                  </motion.span>
+                )}
               </Button>
             }
           >

@@ -8,6 +8,7 @@ import type {
   PauseSegment,
   RawWhisperChunk,
   ScoreBreakdown,
+  ScoreGrade,
   TakeDeltaRow,
   TakeSnapshot,
   TightenedRewrite,
@@ -16,6 +17,7 @@ import type {
   WerResult,
   WhisperBackend,
 } from '../../types';
+import { analyzeCrossModalFusion } from './fusion';
 
 const SINGLE_WORD_FILLERS = new Set([
   'um',
@@ -326,6 +328,7 @@ export function computeCadenceScore(params: {
   readonly fillersPerMin: number;
   readonly pauseRatio: number;
   readonly stallCount: number;
+  readonly longestStallSec?: number;
   readonly rangeSemitones: number;
   readonly hasPitchData: boolean;
   readonly wordCount: number;
@@ -395,40 +398,137 @@ export function computeCadenceScore(params: {
       expressivenessScore * weights.expressiveness,
   );
 
-  const grade: ScoreBreakdown['grade'] =
-    total >= 85
-      ? 'Broadcast Ready'
-      : total >= 70
-        ? 'Strong Cadence'
-        : total >= 55
-          ? 'Needs Pacing'
-          : 'High Friction';
+  const subDimensions: readonly {
+    readonly dim: 'fillers' | 'pauses' | 'pace' | 'pitch';
+    readonly score: number;
+  }[] = [
+    { dim: 'fillers', score: fillerScore },
+    { dim: 'pauses', score: pauseScore },
+    { dim: 'pace', score: paceScore },
+    { dim: 'pitch', score: expressivenessScore },
+  ];
+  const lowestSub = [...subDimensions].sort((a, b) => a.score - b.score)[0];
+  const severelyLowCount = subDimensions.filter((d) => d.score < 55).length;
 
-  const notes: string[] = [];
-  if (params.avgWpm > 175) {
-    notes.push(`Average pace (${params.avgWpm} WPM) runs above the 130-160 WPM clarity band.`);
-  } else if (params.avgWpm < 115) {
-    notes.push(`Average pace (${params.avgWpm} WPM) trails the 130-160 WPM band.`);
+  let grade: ScoreGrade;
+  if (total >= 85) {
+    grade = 'Broadcast Ready';
+  } else if (total >= 70) {
+    grade = 'Strong Cadence';
+  } else if (total < 40 && severelyLowCount >= 3) {
+    grade = 'High Friction';
+  } else if (lowestSub && lowestSub.score < 70) {
+    switch (lowestSub.dim) {
+      case 'fillers':
+        grade = 'Trim Fillers';
+        break;
+      case 'pauses':
+        grade = 'Fix Stalls';
+        break;
+      case 'pace':
+        grade = params.avgWpm > 165 ? 'Ease Pace' : 'Pick Up Pace';
+        break;
+      case 'pitch':
+        grade = 'Add Inflection';
+        break;
+    }
   } else {
-    notes.push(`Average pace (${params.avgWpm} WPM) sits close to the ideal executive range.`);
+    grade = 'Needs Polish';
   }
+
+  interface RankedNote {
+    readonly dim: 'fillers' | 'pauses' | 'pace' | 'pitch';
+    readonly penalty: number;
+    readonly text: string;
+  }
+
+  const rankedNotes: RankedNote[] = [];
 
   if (params.fillersPerMin > 3) {
-    notes.push(
-      `Filler density (${params.fillersPerMin.toFixed(1)}/min) interrupts phrasing; trim verbal crutches.`,
-    );
+    rankedNotes.push({
+      dim: 'fillers',
+      penalty: 100 - fillerScore,
+      text: `Filler density (${params.fillersPerMin.toFixed(1)}/min) interrupts phrasing; trim verbal crutches.`,
+    });
   }
+
+  const stallDurationTag =
+    params.longestStallSec !== undefined && params.longestStallSec >= 2.0
+      ? `(${params.longestStallSec.toFixed(1)}s)`
+      : '(>2.0s)';
+
   if (params.stallCount > 0) {
-    notes.push(
-      `Detected ${params.stallCount} dead-air stall${params.stallCount > 1 ? 's' : ''} (>2.0s) inside speech.`,
-    );
+    rankedNotes.push({
+      dim: 'pauses',
+      penalty: 100 - pauseScore,
+      text: `Detected ${params.stallCount} dead-air stall${params.stallCount > 1 ? 's' : ''} ${stallDurationTag} inside speech.`,
+    });
   } else if (params.pauseRatio < 0.05) {
-    notes.push('Almost no breathing pauses detected; add 0.8s beats after key claims.');
+    rankedNotes.push({
+      dim: 'pauses',
+      penalty: 100 - pauseScore,
+      text: 'Almost no breathing pauses detected; add 0.8s beats after key claims.',
+    });
+  } else if (params.pauseRatio > 0.28) {
+    rankedNotes.push({
+      dim: 'pauses',
+      penalty: 100 - pauseScore,
+      text: `High silence ratio (${Math.round(params.pauseRatio * 100)}%) breaks delivery momentum.`,
+    });
   }
+
+  if (params.avgWpm > 175) {
+    rankedNotes.push({
+      dim: 'pace',
+      penalty: 100 - paceScore,
+      text: `Average pace (${params.avgWpm} WPM, peak ${params.peakWpm}) runs above the 130–160 WPM clarity band.`,
+    });
+  } else if (params.avgWpm < 115) {
+    rankedNotes.push({
+      dim: 'pace',
+      penalty: 100 - paceScore,
+      text: `Average pace (${params.avgWpm} WPM) trails the 130–160 WPM clarity band.`,
+    });
+  } else if (params.peakWpm > 195 && total < 85) {
+    rankedNotes.push({
+      dim: 'pace',
+      penalty: 100 - paceScore,
+      text: `Average pace (${params.avgWpm} WPM) is steady, though 3s bursts peak at ${params.peakWpm} WPM.`,
+    });
+  } else {
+    rankedNotes.push({
+      dim: 'pace',
+      penalty: 0,
+      text: `Average pace (${params.avgWpm} WPM) sits close to the ideal executive range.`,
+    });
+  }
+
   if (params.hasPitchData && params.rangeSemitones < 3.5) {
+    rankedNotes.push({
+      dim: 'pitch',
+      penalty: 100 - expressivenessScore,
+      text: `Narrow pitch spread (${params.rangeSemitones.toFixed(1)} st) risks sounding monotone.`,
+    });
+  }
+
+  rankedNotes.sort((a, b) => b.penalty - a.penalty);
+
+  const notes: string[] = [];
+  const topDrag = rankedNotes[0];
+  if (
+    topDrag &&
+    topDrag.dim === 'fillers' &&
+    topDrag.penalty > 0 &&
+    params.stallCount > 0
+  ) {
     notes.push(
-      `Narrow pitch spread (${params.rangeSemitones.toFixed(1)} st) risks sounding monotone.`,
+      `Filler density (${params.fillersPerMin.toFixed(1)}/min) and ${params.stallCount} dead-air stall${params.stallCount > 1 ? 's' : ''} ${stallDurationTag} are the main score drags.`,
     );
+  }
+  for (const item of rankedNotes) {
+    if (!notes.includes(item.text)) {
+      notes.push(item.text);
+    }
   }
 
   return {
@@ -728,12 +828,17 @@ export function analyzeCadence(params: {
   const rushedPct =
     paceBuckets.length > 0 ? Math.round((rushedBuckets / paceBuckets.length) * 100) : 0;
 
+  const longestStallSec = dsp.pauses
+    .filter((p) => p.kind === 'stall')
+    .reduce((max, p) => Math.max(max, p.durationSec), 0);
+
   const score = computeCadenceScore({
     avgWpm,
     peakWpm,
     fillersPerMin,
     pauseRatio: dsp.pauseRatio,
     stallCount: dsp.stallCount,
+    longestStallSec: longestStallSec > 0 ? longestStallSec : undefined,
     rangeSemitones: dsp.pitchStats.rangeSemitones,
     hasPitchData: dsp.pitchStats.medianHz !== null,
     wordCount: words.length,
@@ -744,6 +849,13 @@ export function analyzeCadence(params: {
     groundTruth && groundTruth.trim().length > 0
       ? computeWer(groundTruth, transcriptText.trim() || words.map((w) => w.text).join(' '))
       : null;
+
+  const fusion = analyzeCrossModalFusion({
+    words,
+    fillers,
+    paceBuckets,
+    dsp,
+  });
 
   return {
     transcriptText: transcriptText.trim() || words.map((w) => w.text).join(' '),
@@ -759,6 +871,7 @@ export function analyzeCadence(params: {
     score,
     tightened,
     wer,
+    fusion,
   };
 }
 
@@ -918,6 +1031,21 @@ export function formatMarkdownReport(params: {
     cadence.tightened.script || '(No speech tokens available)',
   ];
 
+  if (
+    cadence.fusion.acousticHesitations.length > 0 ||
+    cadence.fusion.coachingMoments.length > 0
+  ) {
+    lines.push('', '## Cross-Modal Acoustic-Lexical Fusion', '');
+    lines.push(
+      `- **Un-transcribed Acoustic Hesitations:** ${cadence.fusion.acousticHesitations.length}`,
+    );
+    for (const moment of cadence.fusion.coachingMoments) {
+      lines.push(
+        `- **${moment.label}** (${formatTime(moment.startSec)}–${formatTime(moment.endSec)}): ${moment.summary}`,
+      );
+    }
+  }
+
   if (cadence.wer) {
     lines.push(
       '',
@@ -966,6 +1094,7 @@ export function formatJsonReport(params: {
         fillers: params.cadence.fillers,
         transcriptText: params.cadence.transcriptText,
         tightenedScript: params.cadence.tightened.script,
+        fusion: params.cadence.fusion,
         wer: params.cadence.wer,
       },
     },

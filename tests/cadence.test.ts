@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyzeCadence,
+  computeCadenceScore,
   computeRollingPace,
   computeTakeDelta,
   computeWer,
@@ -11,6 +12,7 @@ import {
   generateTightenedScript,
   sanitizeWhisperChunks,
 } from '../src/lib/analysis/cadence';
+import { createMonotonicProgressCalculator } from '../src/workers/progress';
 import type { DspAnalysis, RawWhisperChunk } from '../src/types';
 
 function makeMockDsp(overrides: Partial<DspAnalysis> = {}): DspAnalysis {
@@ -262,5 +264,137 @@ describe('Cadence analysis engine', () => {
     expect(scoreRow?.delta).toBeGreaterThan(20);
     expect(fillerRow?.improved).toBe(true);
     expect(fillerRow?.delta).toBeLessThan(0);
+  });
+
+  it('assigns Trim Fillers badge and leads notes[0] with fillers & stall when pace is ideal', () => {
+    const defenseWithStall = computeCadenceScore({
+      avgWpm: 140,
+      peakWpm: 200,
+      fillersPerMin: 26.0,
+      pauseRatio: 0.14,
+      stallCount: 1,
+      longestStallSec: 2.6,
+      rangeSemitones: 5.4,
+      hasPitchData: true,
+      wordCount: 54,
+    });
+
+    expect(defenseWithStall.total).toBe(67);
+    expect(defenseWithStall.grade).toBe('Trim Fillers');
+    expect(defenseWithStall.notes[0]).toContain('26.0/min');
+    expect(defenseWithStall.notes[0]).toContain('2.6s');
+    expect(defenseWithStall.notes[0]?.toLowerCase()).not.toContain('ideal executive range');
+
+    const fillersOnly = computeCadenceScore({
+      avgWpm: 142,
+      peakWpm: 205,
+      fillersPerMin: 22.0,
+      pauseRatio: 0.055,
+      stallCount: 0,
+      rangeSemitones: 3.8,
+      hasPitchData: true,
+      wordCount: 50,
+    });
+
+    expect(fillersOnly.total).toBeLessThan(70);
+    expect(fillersOnly.grade).toBe('Trim Fillers');
+    expect(fillersOnly.notes[0]).toContain('22.0/min');
+    expect(fillersOnly.notes[0]?.toLowerCase()).not.toContain('ideal executive range');
+  });
+
+  it('derives lowest-subdimension badges dynamically across pace, stalls, and pitch', () => {
+    const rushed = computeCadenceScore({
+      avgWpm: 246,
+      peakWpm: 320,
+      fillersPerMin: 0,
+      pauseRatio: 0.01,
+      stallCount: 0,
+      rangeSemitones: 2.8,
+      hasPitchData: true,
+      wordCount: 76,
+    });
+    expect(rushed.grade).toBe('Ease Pace');
+    expect(rushed.notes[0]).toContain('246 WPM');
+
+    const slow = computeCadenceScore({
+      avgWpm: 60,
+      peakWpm: 80,
+      fillersPerMin: 5,
+      pauseRatio: 0.32,
+      stallCount: 0,
+      rangeSemitones: 4.0,
+      hasPitchData: true,
+      wordCount: 30,
+    });
+    expect(slow.total).toBeLessThan(70);
+    expect(slow.grade).toBe('Pick Up Pace');
+    expect(slow.notes[0]).toContain('60 WPM');
+
+    const stalled = computeCadenceScore({
+      avgWpm: 174,
+      peakWpm: 190,
+      fillersPerMin: 7,
+      pauseRatio: 0.24,
+      stallCount: 4,
+      longestStallSec: 3.1,
+      rangeSemitones: 3.6,
+      hasPitchData: true,
+      wordCount: 50,
+    });
+    expect(stalled.total).toBeLessThan(70);
+    expect(stalled.grade).toBe('Fix Stalls');
+    expect(stalled.notes[0]).toContain('3.1s');
+
+    const monotone = computeCadenceScore({
+      avgWpm: 185,
+      peakWpm: 205,
+      fillersPerMin: 6,
+      pauseRatio: 0.01,
+      stallCount: 0,
+      rangeSemitones: 0.5,
+      hasPitchData: true,
+      wordCount: 50,
+    });
+    expect(monotone.total).toBeLessThan(70);
+    expect(monotone.grade).toBe('Add Inflection');
+    expect(monotone.notes[0]).toContain('monotone');
+  });
+
+  it('keeps cold-load model download progress strictly monotonic across config and ONNX files', () => {
+    const calc = createMonotonicProgressCalculator(3);
+    const seen: number[] = [];
+
+    const events = [
+      { status: 'initiate', name: 'Xenova/whisper-tiny.en', file: 'config.json' },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'config.json', progress: 100, loaded: 1980, total: 1980 },
+      { status: 'done', name: 'Xenova/whisper-tiny.en', file: 'config.json' },
+      { status: 'initiate', name: 'Xenova/whisper-tiny.en', file: 'tokenizer.json' },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'tokenizer.json', progress: 100, loaded: 24000, total: 24000 },
+      { status: 'done', name: 'Xenova/whisper-tiny.en', file: 'tokenizer.json' },
+      { status: 'initiate', name: 'Xenova/whisper-tiny.en', file: 'onnx/encoder_model.onnx' },
+      { status: 'initiate', name: 'Xenova/whisper-tiny.en', file: 'onnx/decoder_model_merged_q4.onnx' },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'onnx/encoder_model.onnx', progress: 10, loaded: 3_000_000, total: 30_000_000 },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'onnx/encoder_model.onnx', progress: 100, loaded: 30_000_000, total: 30_000_000 },
+      { status: 'done', name: 'Xenova/whisper-tiny.en', file: 'onnx/encoder_model.onnx' },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'onnx/decoder_model_merged_q4.onnx', progress: 5, loaded: 1_800_000, total: 36_000_000 },
+      { status: 'progress', name: 'Xenova/whisper-tiny.en', file: 'onnx/decoder_model_merged_q4.onnx', progress: 100, loaded: 36_000_000, total: 36_000_000 },
+    ] as const;
+
+    for (const ev of events) {
+      const res = calc(ev);
+      if (res && res.shouldEmit) {
+        seen.push(res.progressPct);
+      }
+    }
+
+    // Config-only phase must never surge past 5% before ONNX weights stream.
+    expect(seen.length).toBeGreaterThanOrEqual(4);
+    expect(seen[0]).toBeLessThanOrEqual(5);
+    expect(seen[1]).toBeLessThanOrEqual(5);
+    // Strictly non-decreasing across the entire cold-load lifecycle.
+    for (let i = 1; i < seen.length; i++) {
+      expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    }
+    expect(seen[seen.length - 1]).toBe(99);
   });
 });

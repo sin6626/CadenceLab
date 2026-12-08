@@ -44,7 +44,7 @@ export const BUILT_IN_SAMPLES: readonly BuiltInSample[] = [
     id: 'noisy-mumble-failure',
     title: 'Noisy Stress Test',
     shortLabel: 'AI Failure Case',
-    subtitle: 'Clipped rapid speech + cafe noise exposing real Whisper limits',
+    subtitle: 'Muffled rapid speech + cafe noise exposing real Whisper limits',
     badge: 'Failure Lab',
     badgeTone: 'cyan',
     url: '/samples/noisy-mumble-failure.wav',
