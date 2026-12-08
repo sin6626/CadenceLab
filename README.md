@@ -7,6 +7,7 @@ Founders, students, and engineers rehearse two-minute demos, thesis defenses, an
 ## Live Demo
 
 - **Cloudflare Pages Deployment:** [https://cadencelab-70w.pages.dev](https://cadencelab-70w.pages.dev) (0 login, 0 API key, 0 bytes uploaded)
+- **88-Second Walkthrough Video:** [https://youtu.be/eu6D29S7SC0](https://youtu.be/eu6D29S7SC0)
 - **Zero-Setup 5-Second Test:** Open the app and it immediately loads a real spoken speech clip (`Filler-Heavy Defense`), renders Stage 1 Web Audio DSP in under 50 ms, and runs Stage 2 local Whisper alignment in a Web Worker. No microphone required.
 
 ## Architecture
