@@ -37,7 +37,7 @@ export function Dialog({
                 animate="animate"
                 exit="exit"
                 transition={{ duration: 0.16 }}
-                className="fixed inset-0 z-50 bg-[#05070A]/75 backdrop-blur-sm"
+                className="fixed inset-0 z-50 bg-[#04060A]/78 backdrop-blur-md"
               />
             </RadixDialog.Overlay>
 
@@ -48,13 +48,13 @@ export function Dialog({
                 exit={{ opacity: 0, scale: 0.97, y: 8 }}
                 transition={drawerSpring}
                 className={cn(
-                  'fixed left-1/2 top-1/2 z-50 w-[min(560px,calc(100vw-24px))] max-h-[85vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[#334155] bg-[#12171F] p-5 shadow-[0_24px_70px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none',
+                  'fixed left-1/2 top-1/2 z-50 w-[min(560px,calc(100vw-24px))] max-h-[85vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/[0.12] bg-[#111620] p-5 shadow-[0_28px_80px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.08)] focus:outline-none',
                   className,
                 )}
               >
-                <div className="flex items-start justify-between gap-3 border-b border-[#232B36] pb-3 mb-4">
+                <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5 mb-4">
                   <div className="space-y-1">
-                    <RadixDialog.Title className="font-display text-base font-semibold text-[#F8FAFC]">
+                    <RadixDialog.Title className="font-display text-base font-semibold text-[#F4F7FB]">
                       {title}
                     </RadixDialog.Title>
                     {description && (
@@ -65,7 +65,7 @@ export function Dialog({
                   </div>
                   <RadixDialog.Close
                     aria-label="Close dialog"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#273140] bg-[#181E27] text-[#94A3B8] hover:text-white hover:border-[#475569] transition-colors"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-[#94A3B8] hover:text-white hover:border-white/[0.16] hover:bg-white/[0.08] transition-colors"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </RadixDialog.Close>

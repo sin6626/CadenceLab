@@ -31,10 +31,10 @@ All metrics below were measured end-to-end in a real Chromium browser running th
 
 | Built-In Sample | Duration | Inference (WebGPU) | Avg / Peak WPM | Fillers Detected | Stalls (>2s) | Pitch Range | Measured SNR | Measured WER | Cadence Score |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Filler-Heavy Defense** (`filler-defense.wav`) | 23.1 s | 1861 ms cold / 872–1013 ms warm | 140 / 200 | 10 (26.0/min) | 1 (2.6 s) | 5.4 st (121 Hz) | 55.3 dB | **2.0%** | 67 / 100 |
-| **Rushed Startup Pitch** (`rushed-pitch.wav`) | 18.6 s | ~900 ms warm | 246 / 320 | 0 (0.0/min) | 0 | 2.8 st (175 Hz, Monotone) | 19.3 dB | Clean baseline | 58 / 100 |
-| **Balanced Keynote** (`balanced-keynote.wav`) | 19.4 s | ~900 ms warm | 133 / 240 | 0 (0.0/min) | 0 (3 delib) | 5.2 st (173 Hz) | 60.0 dB | Clean baseline | 94 / 100 |
-| **Noisy Stress Test** (`noisy-mumble-failure.wav`) | 12.2 s | 578–712 ms warm | 152 / 220 | 0 (masked by noise) | 0 | 13.9 st (4 octave jumps) | **12.5 dB** | **41.4%** (10S, 0D, 2I) | 89* (`LOW SNR CAUTION`) |
+| **Filler-Heavy Defense** (`filler-defense.wav`) | 23.1 s | 1861 ms cold / 850–1013 ms warm | 140 / 200 | 10 (26.0/min) | 1 (2.6 s) | 5.4 st (121 Hz) | 55.3 dB | **2.0%** | 67 / 100 |
+| **Rushed Startup Pitch** (`rushed-pitch.wav`) | 18.6 s | ~750–900 ms warm | 246 / 320 | 0 (0.0/min) | 0 | 2.8 st (175 Hz, Monotone) | 19.3 dB | Clean baseline | 58 / 100 |
+| **Balanced Keynote** (`balanced-keynote.wav`) | 19.4 s | ~670–900 ms warm | 133 / 240 | 0 (0.0/min) | 0 (3 delib) | 5.2 st (173 Hz) | 60.0 dB | Clean baseline | 94 / 100 |
+| **Noisy Stress Test** (`noisy-mumble-failure.wav`) | 12.2 s | 566–712 ms warm | 152 / 220 | 0 (masked by noise) | 0 | 13.9 st (4 octave jumps) | **12.5 dB** | **41.4%** (10S, 0D, 2I) | 89* (`LOW SNR CAUTION`) |
 
 *Take A (`Rushed Startup Pitch`) vs Take B (`Balanced Keynote`) measured delta in-app: `+36 pts` Cadence Score, `-113 WPM` average pace, `-80 WPM` peak pace, `+2.4 st` pitch expressiveness.*
 

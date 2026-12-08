@@ -12,17 +12,17 @@ export interface SwitchProps extends ComponentPropsWithoutRef<typeof RadixSwitch
 }
 
 const ACTIVE_TRACK: Record<SwitchTone, string> = {
-  mint: 'data-[state=checked]:bg-[#2EE6A6]/25 data-[state=checked]:border-[#2EE6A6]/70',
-  cyan: 'data-[state=checked]:bg-[#4CC9F0]/25 data-[state=checked]:border-[#4CC9F0]/70',
-  coral: 'data-[state=checked]:bg-[#FF5A67]/25 data-[state=checked]:border-[#FF5A67]/70',
-  amber: 'data-[state=checked]:bg-[#F5A623]/25 data-[state=checked]:border-[#F5A623]/70',
+  mint: 'data-[state=checked]:bg-[#34D399]/22 data-[state=checked]:border-[#34D399]/55',
+  cyan: 'data-[state=checked]:bg-[#38BDF8]/22 data-[state=checked]:border-[#38BDF8]/55',
+  coral: 'data-[state=checked]:bg-[#FB7185]/22 data-[state=checked]:border-[#FB7185]/55',
+  amber: 'data-[state=checked]:bg-[#F59E0B]/22 data-[state=checked]:border-[#F59E0B]/55',
 };
 
 const ACTIVE_THUMB: Record<SwitchTone, string> = {
-  mint: 'bg-[#2EE6A6] shadow-[0_0_8px_rgba(46,230,166,0.55)]',
-  cyan: 'bg-[#4CC9F0] shadow-[0_0_8px_rgba(76,201,240,0.55)]',
-  coral: 'bg-[#FF5A67] shadow-[0_0_8px_rgba(255,90,103,0.55)]',
-  amber: 'bg-[#F5A623] shadow-[0_0_8px_rgba(245,166,35,0.55)]',
+  mint: 'bg-[#34D399] shadow-[0_0_8px_rgba(52,211,153,0.55)]',
+  cyan: 'bg-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.55)]',
+  coral: 'bg-[#FB7185] shadow-[0_0_8px_rgba(251,113,133,0.55)]',
+  amber: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.55)]',
 };
 
 export function Switch({
@@ -37,7 +37,7 @@ export function Switch({
       ref={ref}
       checked={checked}
       className={cn(
-        'peer inline-flex h-[18px] w-[32px] shrink-0 cursor-pointer items-center rounded-full border border-[#2E3846] bg-[#0C0F14] p-[2px] transition-colors focus-visible:outline-2 focus-visible:outline-[#2EE6A6] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45',
+        'peer inline-flex h-[18px] w-[32px] shrink-0 cursor-pointer items-center rounded-full border border-white/[0.12] bg-[#0B0E14] p-[2px] transition-colors focus-visible:outline-2 focus-visible:outline-[#34D399] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45',
         checked ? 'justify-end' : 'justify-start',
         ACTIVE_TRACK[tone],
         className,

@@ -21,6 +21,9 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
   const rafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef<number>(0);
+  const lastMeterEmitRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
+  const startingRef = useRef<boolean>(false);
   const onCompleteRef = useRef(onRecordingComplete);
   onCompleteRef.current = onRecordingComplete;
 
@@ -40,15 +43,22 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
       audioCtxRef.current = null;
     }
     mediaRecorderRef.current = null;
+    startingRef.current = false;
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       teardownMedia();
     };
   }, [teardownMedia]);
 
   const startRecording = useCallback(async () => {
+    if (startingRef.current || mediaRecorderRef.current?.state === 'recording') {
+      return;
+    }
+
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       setState((prev) => ({
         ...prev,
@@ -56,6 +66,8 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
       }));
       return;
     }
+
+    startingRef.current = true;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -65,6 +77,16 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
           autoGainControl: true,
         },
       });
+
+      // Component unmounted while user was responding to permission prompt
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+        startingRef.current = false;
+        return;
+      }
+
       streamRef.current = stream;
 
       const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
@@ -89,6 +111,7 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
           type: recorder.mimeType || 'audio/webm',
         });
         teardownMedia();
+        if (!mountedRef.current) return;
         setState({
           isRecording: false,
           elapsedSec: 0,
@@ -100,7 +123,7 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
         }
       };
 
-      // Live VU meter via Web Audio AnalyserNode
+      // Live VU meter via Web Audio AnalyserNode (throttled ~20Hz to keep main thread light)
       const audioCtx = new AudioContext();
       audioCtxRef.current = audioCtx;
       const source = audioCtx.createMediaStreamSource(stream);
@@ -110,7 +133,9 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
 
       const timeDomain = new Float32Array(analyser.fftSize);
       startedAtRef.current = performance.now();
+      lastMeterEmitRef.current = 0;
       mediaRecorderRef.current = recorder;
+      startingRef.current = false;
       recorder.start(250);
 
       setState({
@@ -120,30 +145,36 @@ export function useMicRecorder(onRecordingComplete: (blob: Blob, durationSec: nu
         error: null,
       });
 
-      const pollMeter = () => {
-        if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return;
-        analyser.getFloatTimeDomainData(timeDomain);
-        let sumSq = 0;
-        for (let i = 0; i < timeDomain.length; i++) {
-          const s = timeDomain[i] ?? 0;
-          sumSq += s * s;
+      const pollMeter = (now: number) => {
+        if (!mountedRef.current || !mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') {
+          return;
         }
-        const rms = Math.sqrt(sumSq / timeDomain.length);
-        const normalizedVu = Math.min(1, rms * 4.5);
-        const elapsedSec = (performance.now() - startedAtRef.current) / 1000;
+        if (now - lastMeterEmitRef.current >= 50) {
+          lastMeterEmitRef.current = now;
+          analyser.getFloatTimeDomainData(timeDomain);
+          let sumSq = 0;
+          for (let i = 0; i < timeDomain.length; i++) {
+            const s = timeDomain[i] ?? 0;
+            sumSq += s * s;
+          }
+          const rms = Math.sqrt(sumSq / timeDomain.length);
+          const normalizedVu = Math.min(1, rms * 4.5);
+          const elapsedSec = (performance.now() - startedAtRef.current) / 1000;
 
-        setState({
-          isRecording: true,
-          elapsedSec,
-          vuLevel: normalizedVu,
-          error: null,
-        });
+          setState({
+            isRecording: true,
+            elapsedSec,
+            vuLevel: normalizedVu,
+            error: null,
+          });
+        }
         rafRef.current = requestAnimationFrame(pollMeter);
       };
 
       rafRef.current = requestAnimationFrame(pollMeter);
     } catch (error) {
       teardownMedia();
+      if (!mountedRef.current) return;
       setState({
         isRecording: false,
         elapsedSec: 0,

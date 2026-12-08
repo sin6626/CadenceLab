@@ -12,6 +12,7 @@ import type {
 import { BUILT_IN_SAMPLES, getSampleById } from './data/samples';
 import { analyzeAudioDsp } from './lib/audio/dsp';
 import { decodeAudioFromBlob, decodeAudioFromUrl } from './lib/audio/decode';
+import { findWordAtTime } from './lib/audio/timeline';
 import { analyzeCadence, createTakeSnapshot } from './lib/analysis/cadence';
 import { useWhisperWorker, type WhisperTranscriptionOutcome } from './hooks/useWhisperWorker';
 import { useMicRecorder } from './hooks/useMicRecorder';
@@ -23,7 +24,7 @@ import { TranscriptPanel } from './components/TranscriptPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { FailureLabPanel } from './components/FailureLabPanel';
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui';
-import { panelMotionVariants, smoothSpring } from './lib/motion';
+import { panelMotionVariants, snappySpring } from './lib/motion';
 
 type WorkspaceTab = 'transcript' | 'compare' | 'failure-lab';
 
@@ -53,7 +54,13 @@ export function App() {
   const latestPcmRef = useRef<Float32Array | null>(null);
   const latestDspRef = useRef<DspAnalysis | null>(null);
   const latestSourceRef = useRef<AudioSource | null>(null);
+  const latestCadenceRef = useRef<CadenceAnalysis | null>(null);
+  const loadSeqRef = useRef(0);
   const rafRef = useRef<number | null>(null);
+  const lastUiSyncMsRef = useRef(0);
+  const lastActiveWordIdxRef = useRef(-1);
+
+  latestCadenceRef.current = cadence;
 
   const handleWhisperResult = useCallback((outcome: WhisperTranscriptionOutcome) => {
     const activeDsp = latestDspRef.current;
@@ -97,6 +104,7 @@ export function App() {
       }
       setIsPlaying(false);
       setCurrentTimeSec(0);
+      lastActiveWordIdxRef.current = -1;
       setDecodeError(null);
 
       releasePreviousObjectUrl();
@@ -121,12 +129,18 @@ export function App() {
     [releasePreviousObjectUrl, transcribe],
   );
 
+  // P1-2: Monotonic loadSeqRef guards prevent older async decodes from overwriting newer selections.
   const loadSample = useCallback(
     async (sample: BuiltInSample) => {
+      const seq = ++loadSeqRef.current;
       setIsDecoding(true);
       setDecodeError(null);
       try {
         const decoded = await decodeAudioFromUrl(sample.url);
+        if (seq !== loadSeqRef.current) {
+          if (decoded.isObjectUrl) URL.revokeObjectURL(decoded.playbackUrl);
+          return;
+        }
         ingestDecodedAudio(
           {
             kind: 'sample',
@@ -139,11 +153,14 @@ export function App() {
           decoded,
         );
       } catch (error) {
+        if (seq !== loadSeqRef.current) return;
         setDecodeError(
           error instanceof Error ? error.message : 'Unable to decode built-in audio sample.',
         );
       } finally {
-        setIsDecoding(false);
+        if (seq === loadSeqRef.current) {
+          setIsDecoding(false);
+        }
       }
     },
     [ingestDecodedAudio],
@@ -151,10 +168,15 @@ export function App() {
 
   const handleUploadFile = useCallback(
     async (file: File) => {
+      const seq = ++loadSeqRef.current;
       setIsDecoding(true);
       setDecodeError(null);
       try {
         const decoded = await decodeAudioFromBlob(file);
+        if (seq !== loadSeqRef.current) {
+          if (decoded.isObjectUrl) URL.revokeObjectURL(decoded.playbackUrl);
+          return;
+        }
         ingestDecodedAudio(
           {
             kind: 'upload',
@@ -164,13 +186,16 @@ export function App() {
           decoded,
         );
       } catch (error) {
+        if (seq !== loadSeqRef.current) return;
         setDecodeError(
           error instanceof Error
             ? `Audio decode failed: ${error.message}`
             : 'Unsupported or corrupted audio file.',
         );
       } finally {
-        setIsDecoding(false);
+        if (seq === loadSeqRef.current) {
+          setIsDecoding(false);
+        }
       }
     },
     [ingestDecodedAudio],
@@ -178,10 +203,15 @@ export function App() {
 
   const handleRecordingComplete = useCallback(
     async (blob: Blob) => {
+      const seq = ++loadSeqRef.current;
       setIsDecoding(true);
       setDecodeError(null);
       try {
         const decoded = await decodeAudioFromBlob(blob);
+        if (seq !== loadSeqRef.current) {
+          if (decoded.isObjectUrl) URL.revokeObjectURL(decoded.playbackUrl);
+          return;
+        }
         const stamp = new Date().toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit',
@@ -196,11 +226,14 @@ export function App() {
           decoded,
         );
       } catch (error) {
+        if (seq !== loadSeqRef.current) return;
         setDecodeError(
           error instanceof Error ? error.message : 'Unable to decode microphone recording.',
         );
       } finally {
-        setIsDecoding(false);
+        if (seq === loadSeqRef.current) {
+          setIsDecoding(false);
+        }
       }
     },
     [ingestDecodedAudio],
@@ -261,7 +294,8 @@ export function App() {
     }
   }, [volume, playbackUrl]);
 
-  // Native 60fps requestAnimationFrame playhead sync while playing
+  // P1-1: Throttle root React currentTimeSec sync to ~15Hz (or immediate active-word transitions).
+  // Meanwhile DawTimelineCanvas composites the playhead at full native 60fps directly from audioRef.
   useEffect(() => {
     if (!isPlaying) {
       if (rafRef.current !== null) {
@@ -271,9 +305,22 @@ export function App() {
       return;
     }
 
-    const tick = () => {
-      if (audioRef.current) {
-        setCurrentTimeSec(audioRef.current.currentTime);
+    lastUiSyncMsRef.current = 0;
+    const tick = (now: number) => {
+      const audio = audioRef.current;
+      if (audio) {
+        const t = audio.currentTime;
+        const activeWord = latestCadenceRef.current
+          ? findWordAtTime(latestCadenceRef.current.words, t)
+          : null;
+        const activeWordIdx = activeWord ? activeWord.index : -1;
+        const crossedWordBoundary = activeWordIdx !== lastActiveWordIdxRef.current;
+
+        if (crossedWordBoundary || now - lastUiSyncMsRef.current >= 66) {
+          lastUiSyncMsRef.current = now;
+          lastActiveWordIdxRef.current = activeWordIdx;
+          setCurrentTimeSec(t);
+        }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -298,6 +345,7 @@ export function App() {
     } else {
       audio.pause();
       setIsPlaying(false);
+      setCurrentTimeSec(audio.currentTime);
     }
   }, [playbackUrl]);
 
@@ -374,7 +422,7 @@ export function App() {
       [
         {
           id: 'transcript' as const,
-          label: 'Diagnostic Transcript & Script',
+          label: 'Transcript & Script',
           icon: FileText,
           badge: cadence ? `${cadence.fillers.length} fillers` : undefined,
           tone: cadence && cadence.fillers.length > 0 ? ('coral' as const) : ('neutral' as const),
@@ -388,7 +436,7 @@ export function App() {
         },
         {
           id: 'failure-lab' as const,
-          label: 'AI Limitations & Failure Lab',
+          label: 'Failure Lab',
           icon: FlaskConical,
           badge: cadence?.wer ? `WER ${(cadence.wer.wer * 100).toFixed(0)}%` : 'WER Lab',
           tone:
@@ -401,15 +449,21 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen text-[#F1F5F9] hardware-grid-bg flex flex-col">
+    <div className="min-h-screen text-[#F4F7FB] studio-backdrop flex flex-col">
       <HeaderBar
         jobState={jobState}
         activeBackend={activeBackend}
         fallbackReason={fallbackReason}
+        isDecoding={isDecoding}
+        isRecording={mic.isRecording}
+        recordingElapsedSec={mic.elapsedSec}
+        vuLevel={mic.vuLevel}
         onRetryWhisper={() => handleRetryWhisper()}
+        onToggleRecording={handleToggleRecording}
+        onUploadFile={(file) => void handleUploadFile(file)}
       />
 
-      <main className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-4 sm:py-5 space-y-4 flex-1">
+      <main className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 flex-1">
         {/* Hidden real HTML5 audio element for synchronized playback */}
         <audio
           ref={audioRef}
@@ -419,27 +473,25 @@ export function App() {
             setIsPlaying(false);
             if (dsp) setCurrentTimeSec(dsp.durationSec);
           }}
-          onPause={() => setIsPlaying(false)}
+          onPause={() => {
+            setIsPlaying(false);
+            if (audioRef.current) setCurrentTimeSec(audioRef.current.currentTime);
+          }}
           onPlay={() => setIsPlaying(true)}
         />
 
         <SampleBar
           samples={BUILT_IN_SAMPLES}
           currentSource={source}
-          isDecoding={isDecoding}
           isRecording={mic.isRecording}
-          recordingElapsedSec={mic.elapsedSec}
-          vuLevel={mic.vuLevel}
           micError={mic.error}
           onSelectSample={(sample) => void loadSample(sample)}
-          onToggleRecording={handleToggleRecording}
-          onUploadFile={(file) => void handleUploadFile(file)}
         />
 
         {decodeError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg border border-[#FF5A67]/50 bg-[#FF5A67]/12 px-4 py-3 text-sm text-[#FF7A85]"
+            className="flex items-center gap-2 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/12 px-4 py-3 text-sm text-[#FDA4AF]"
           >
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{decodeError}</span>
@@ -447,6 +499,7 @@ export function App() {
         )}
 
         <DawTimelineCanvas
+          audioRef={audioRef}
           source={source}
           dsp={dsp}
           cadence={cadence}
@@ -462,7 +515,12 @@ export function App() {
           onRetryWhisper={handleRetryWhisper}
         />
 
-        <TelemetryCards dsp={dsp} cadence={cadence} jobState={jobState} />
+        <TelemetryCards
+          dsp={dsp}
+          cadence={cadence}
+          jobState={jobState}
+          onSeek={handleSeek}
+        />
 
         {/* Bottom diagnostic workspace powered by Radix Tabs + shared layoutId spring */}
         <section aria-label="Diagnostic analysis workspace">
@@ -471,7 +529,7 @@ export function App() {
             onValueChange={(next) => {
               if (isWorkspaceTab(next)) setActiveTab(next);
             }}
-            className="space-y-3"
+            className="space-y-3.5"
           >
             <TabsList aria-label="Diagnostic workspace views" className="w-full sm:w-auto">
               {tabItems.map((tab) => {
@@ -486,7 +544,7 @@ export function App() {
                   >
                     <span className="inline-flex items-center gap-2">
                       <Icon
-                        className={`h-4 w-4 ${selected ? 'text-[#2EE6A6]' : 'text-[#64748B]'}`}
+                        className={`h-4 w-4 ${selected ? 'text-[#34D399]' : 'text-[#64748B]'}`}
                         aria-hidden="true"
                       />
                       <span>{tab.label}</span>
@@ -505,7 +563,7 @@ export function App() {
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    transition={smoothSpring}
+                    transition={snappySpring}
                   >
                     <TranscriptPanel
                       source={source}
@@ -527,7 +585,7 @@ export function App() {
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    transition={smoothSpring}
+                    transition={snappySpring}
                   >
                     <ComparePanel
                       canSaveCurrent={canSaveCurrent}
@@ -553,7 +611,7 @@ export function App() {
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    transition={smoothSpring}
+                    transition={snappySpring}
                   >
                     <FailureLabPanel
                       source={source}
@@ -572,10 +630,12 @@ export function App() {
         </section>
       </main>
 
-      <footer className="border-t border-[#232B36] bg-[#0B0E14]/90 mt-6">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#64748B]">
-          <span>CadenceLab · Zero-Upload Local Speech &amp; Pitch Diagnostic Workstation</span>
-          <span>Powered by Xenova/whisper-tiny.en (Transformers.js) + Web Audio DSP</span>
+      <footer className="border-t border-white/[0.06] bg-[#080A0F]/90 mt-8">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+          <span>CadenceLab · Zero-upload browser-local speech &amp; pitch studio</span>
+          <span className="font-mono-tabular text-[11px]">
+            Xenova/whisper-tiny.en (Transformers.js) · Web Audio DSP
+          </span>
         </div>
       </footer>
     </div>

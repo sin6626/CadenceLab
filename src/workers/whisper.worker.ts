@@ -29,9 +29,28 @@ interface LoadedEngine {
 let cachedEngine: LoadedEngine | null = null;
 let loadingPromise: Promise<LoadedEngine> | null = null;
 let latestJobId = 0;
+let inferenceChain: Promise<void> = Promise.resolve();
 
 function post(message: WorkerOutboundMessage): void {
   self.postMessage(message);
+}
+
+/**
+ * Serialize ONNX/Transformers.js inference calls and skip any queued job that
+ * has already been superseded before invoking engine.transcriber().
+ */
+function enqueueInference<T>(jobId: number, task: () => Promise<T>): Promise<T> {
+  const run = inferenceChain.then(async () => {
+    if (jobId !== latestJobId) {
+      throw new Error('SUPERSEDED');
+    }
+    return task();
+  });
+  inferenceChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 async function detectWebGpuSupport(): Promise<{ available: boolean; reason?: string }> {
@@ -128,10 +147,7 @@ async function createPipelineForBackend(
   return asr;
 }
 
-async function ensureEngine(
-  jobId: number | null,
-  preferredBackend?: WhisperBackend,
-): Promise<LoadedEngine> {
+async function ensureEngine(preferredBackend?: WhisperBackend): Promise<LoadedEngine> {
   if (cachedEngine && (!preferredBackend || cachedEngine.backend === preferredBackend)) {
     return cachedEngine;
   }
@@ -140,6 +156,8 @@ async function ensureEngine(
     return loadingPromise;
   }
 
+  // Shared model downloads broadcast jobId: null so switching samples mid-download
+  // keeps progress updates flowing cleanly on the main thread.
   loadingPromise = (async () => {
     const gpuProbe =
       preferredBackend === 'wasm'
@@ -150,12 +168,12 @@ async function ensureEngine(
       try {
         post({
           type: 'model-progress',
-          jobId,
+          jobId: null,
           progressPct: 3,
           file: 'Initializing WebGPU backend...',
           backend: 'webgpu',
         });
-        const transcriber = await createPipelineForBackend('webgpu', jobId);
+        const transcriber = await createPipelineForBackend('webgpu', null);
         cachedEngine = { transcriber, backend: 'webgpu' };
         return cachedEngine;
       } catch (gpuError) {
@@ -163,13 +181,13 @@ async function ensureEngine(
           gpuError instanceof Error ? gpuError.message : 'WebGPU initialization failed';
         post({
           type: 'model-progress',
-          jobId,
+          jobId: null,
           progressPct: 5,
           file: 'Falling back to WASM q8...',
           backend: 'wasm',
           note: `WebGPU fallback: ${reason}`,
         });
-        const transcriber = await createPipelineForBackend('wasm', jobId, `Fallback: ${reason}`);
+        const transcriber = await createPipelineForBackend('wasm', null, `Fallback: ${reason}`);
         cachedEngine = { transcriber, backend: 'wasm', fallbackReason: reason };
         return cachedEngine;
       }
@@ -178,13 +196,13 @@ async function ensureEngine(
     const fallbackReason = gpuProbe.reason;
     post({
       type: 'model-progress',
-      jobId,
+      jobId: null,
       progressPct: 3,
       file: 'Initializing WASM q8 backend...',
       backend: 'wasm',
       note: fallbackReason,
     });
-    const transcriber = await createPipelineForBackend('wasm', jobId, fallbackReason);
+    const transcriber = await createPipelineForBackend('wasm', null, fallbackReason);
     cachedEngine = { transcriber, backend: 'wasm', fallbackReason };
     return cachedEngine;
   })();
@@ -235,69 +253,78 @@ async function runInferenceWithFallback(
   readonly inferenceMs: number;
   readonly fallbackReason?: string;
 }> {
-  let engine = await ensureEngine(jobId, preferredBackend);
+  let engine = await ensureEngine(preferredBackend);
   if (jobId !== latestJobId) {
     throw new Error('SUPERSEDED');
   }
 
-  post({
-    type: 'transcribing',
-    jobId,
-    backend: engine.backend,
-  });
-
-  const startedAt = performance.now();
-  try {
-    const rawResult = await engine.transcriber(audio, {
-      return_timestamps: 'word',
-      chunk_length_s: 30,
-      stride_length_s: 5,
-    });
-    const single = Array.isArray(rawResult) ? rawResult[0] : rawResult;
-    if (!single) {
-      throw new Error('Whisper returned an empty transcription result');
+  return enqueueInference(jobId, async () => {
+    if (jobId !== latestJobId) {
+      throw new Error('SUPERSEDED');
     }
-    const parsed = extractRawChunks(single);
-    return {
-      ...parsed,
+
+    post({
+      type: 'transcribing',
+      jobId,
       backend: engine.backend,
-      inferenceMs: performance.now() - startedAt,
-      fallbackReason: engine.fallbackReason,
-    };
-  } catch (err) {
-    if (engine.backend === 'webgpu') {
-      const reason =
-        err instanceof Error ? err.message : 'WebGPU inference error; retrying on WASM q8';
-      cachedEngine = null;
-      engine = await ensureEngine(jobId, 'wasm');
-      if (jobId !== latestJobId) {
-        throw new Error('SUPERSEDED');
-      }
-      post({
-        type: 'transcribing',
-        jobId,
-        backend: 'wasm',
-      });
-      const retryStart = performance.now();
-      const rawRetry = await engine.transcriber(audio, {
+    });
+
+    const startedAt = performance.now();
+    try {
+      const rawResult = await engine.transcriber(audio, {
         return_timestamps: 'word',
         chunk_length_s: 30,
         stride_length_s: 5,
       });
-      const singleRetry = Array.isArray(rawRetry) ? rawRetry[0] : rawRetry;
-      if (!singleRetry) {
-        throw new Error('Whisper WASM fallback returned empty output');
+      const single = Array.isArray(rawResult) ? rawResult[0] : rawResult;
+      if (!single) {
+        throw new Error('Whisper returned an empty transcription result');
       }
-      const parsedRetry = extractRawChunks(singleRetry);
+      const parsed = extractRawChunks(single);
       return {
-        ...parsedRetry,
-        backend: 'wasm',
-        inferenceMs: performance.now() - retryStart,
-        fallbackReason: reason,
+        ...parsed,
+        backend: engine.backend,
+        inferenceMs: performance.now() - startedAt,
+        fallbackReason: engine.fallbackReason,
       };
+    } catch (err) {
+      if (jobId !== latestJobId) {
+        throw new Error('SUPERSEDED');
+      }
+      if (engine.backend === 'webgpu') {
+        const reason =
+          err instanceof Error ? err.message : 'WebGPU inference error; retrying on WASM q8';
+        cachedEngine = null;
+        engine = await ensureEngine('wasm');
+        if (jobId !== latestJobId) {
+          throw new Error('SUPERSEDED');
+        }
+        post({
+          type: 'transcribing',
+          jobId,
+          backend: 'wasm',
+        });
+        const retryStart = performance.now();
+        const rawRetry = await engine.transcriber(audio, {
+          return_timestamps: 'word',
+          chunk_length_s: 30,
+          stride_length_s: 5,
+        });
+        const singleRetry = Array.isArray(rawRetry) ? rawRetry[0] : rawRetry;
+        if (!singleRetry) {
+          throw new Error('Whisper WASM fallback returned empty output');
+        }
+        const parsedRetry = extractRawChunks(singleRetry);
+        return {
+          ...parsedRetry,
+          backend: 'wasm',
+          inferenceMs: performance.now() - retryStart,
+          fallbackReason: reason,
+        };
+      }
+      throw err;
     }
-    throw err;
-  }
+  });
 }
 
 self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage>) => {
@@ -306,7 +333,7 @@ self.addEventListener('message', async (event: MessageEvent<WorkerInboundMessage
 
   if (msg.type === 'warmup') {
     try {
-      await ensureEngine(null, msg.preferredBackend);
+      await ensureEngine(msg.preferredBackend);
     } catch (error) {
       post({
         type: 'error',

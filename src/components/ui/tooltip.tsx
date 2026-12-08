@@ -29,12 +29,12 @@ export function Tooltip({
           sideOffset={6}
           collisionPadding={12}
           className={cn(
-            'z-50 max-w-[260px] rounded-md border border-[#334155] bg-[#0F141B]/96 px-2.5 py-1.5 text-[11px] leading-snug text-[#E2E8F0] shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-sm',
+            'z-50 max-w-[268px] rounded-lg border border-white/[0.12] bg-[#0F141E]/96 px-2.5 py-1.5 text-[11px] leading-snug text-[#E2E8F0] shadow-[0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-md',
             className,
           )}
         >
           {content}
-          <RadixTooltip.Arrow className="fill-[#334155]" width={9} height={5} />
+          <RadixTooltip.Arrow className="fill-[#1E293B]" width={9} height={5} />
         </RadixTooltip.Content>
       </RadixTooltip.Portal>
     </RadixTooltip.Root>

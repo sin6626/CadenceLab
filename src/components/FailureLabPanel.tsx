@@ -1,4 +1,4 @@
-import { AlertOctagon, FlaskConical, PlayCircle, Cpu, ShieldCheck } from 'lucide-react';
+import { AlertOctagon, FlaskConical, PlayCircle, Cpu, ShieldCheck, HelpCircle } from 'lucide-react';
 import type { AudioSource, CadenceAnalysis, DspAnalysis, WhisperBackend } from '../types';
 import { Badge, Button, Card, Tooltip } from './ui';
 
@@ -26,16 +26,16 @@ export function FailureLabPanel({
   return (
     <div className="space-y-4">
       {/* Interactive Stress Test & Live WER Harness */}
-      <Card variant="elevated" className="p-4 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#232B36] pb-3">
+      <Card variant="elevated" className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-3.5">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4 text-[#4CC9F0]" aria-hidden="true" />
-              <h3 className="font-display text-sm font-semibold text-[#F8FAFC]">
+              <FlaskConical className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
+              <h3 className="font-display text-sm font-semibold text-[#F4F7FB]">
                 Live Ground-Truth WER &amp; Acoustic Stress Harness
               </h3>
             </div>
-            <p className="text-xs text-[#94A3B8] max-w-2xl">
+            <p className="text-xs text-[#94A3B8] max-w-2xl leading-relaxed">
               Every built-in sample includes its known reference script. Run the intentionally
               degraded cafe-noise stress clip right inside this browser to inspect real{' '}
               <code className="font-mono-tabular text-[#E2E8F0]">Xenova/whisper-tiny.en</code>{' '}
@@ -47,7 +47,7 @@ export function FailureLabPanel({
             variant="accent"
             size="sm"
             onClick={onRunStressSample}
-            className="font-mono-tabular shrink-0"
+            className="shrink-0"
           >
             <PlayCircle className="h-4 w-4" aria-hidden="true" />
             {isStressSampleActive ? 'Re-run Noisy Stress Sample' : 'Load & Run Noisy Stress Sample'}
@@ -56,83 +56,85 @@ export function FailureLabPanel({
 
         {/* Real measured WER readout */}
         {wer && source?.kind === 'sample' ? (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <Tooltip content="Word Error Rate = (Substitutions + Deletions + Insertions) / Reference Words.">
-                <Card variant="inset" className="p-2.5 cursor-help">
-                  <div className="font-mono-tabular text-[10px] text-[#64748B] uppercase">
-                    Measured WER
-                  </div>
-                  <div
-                    className={`font-mono-tabular text-xl font-bold mt-0.5 ${
-                      wer.wer > 0.2
-                        ? 'text-[#FF5A67]'
-                        : wer.wer > 0.08
-                          ? 'text-[#F5A623]'
-                          : 'text-[#2EE6A6]'
-                    }`}
+              <Card variant="inset" className="p-3">
+                <Tooltip content="Word Error Rate = (Substitutions + Deletions + Insertions) / Reference Words.">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors rounded"
                   >
-                    {(wer.wer * 100).toFixed(1)}%
-                  </div>
-                </Card>
-              </Tooltip>
-
-              <Card variant="inset" className="p-2.5">
-                <div className="font-mono-tabular text-[10px] text-[#64748B] uppercase">
-                  Word Accuracy
+                    <span>Measured WER</span>
+                    <HelpCircle className="h-3 w-3 text-[#475569]" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <div
+                  className={`font-mono-tabular text-xl font-bold mt-1 ${
+                    wer.wer > 0.2
+                      ? 'text-[#FB7185]'
+                      : wer.wer > 0.08
+                        ? 'text-[#F59E0B]'
+                        : 'text-[#34D399]'
+                  }`}
+                >
+                  {(wer.wer * 100).toFixed(1)}%
                 </div>
-                <div className="font-mono-tabular text-xl font-bold text-[#F8FAFC] mt-0.5">
+              </Card>
+
+              <Card variant="inset" className="p-3">
+                <div className="text-[11px] font-medium text-[#94A3B8]">Word accuracy</div>
+                <div className="font-mono-tabular text-xl font-bold text-[#F4F7FB] mt-1">
                   {wer.accuracyPct.toFixed(1)}%
                 </div>
               </Card>
 
-              <Card variant="inset" className="p-2.5">
-                <div className="font-mono-tabular text-[10px] text-[#64748B] uppercase">
-                  Sub / Del / Ins
-                </div>
-                <div className="font-mono-tabular text-sm font-semibold text-[#E2E8F0] mt-1.5">
-                  <span className="text-[#FF5A67]">{wer.substitutions}S</span> ·{' '}
+              <Card variant="inset" className="p-3">
+                <div className="text-[11px] font-medium text-[#94A3B8]">Sub / Del / Ins</div>
+                <div className="font-mono-tabular text-sm font-semibold text-[#E2E8F0] mt-2">
+                  <span className="text-[#FB7185]">{wer.substitutions}S</span> ·{' '}
                   <span className="text-[#94A3B8]">{wer.deletions}D</span> ·{' '}
-                  <span className="text-[#F5A623]">{wer.insertions}I</span>
+                  <span className="text-[#F59E0B]">{wer.insertions}I</span>
                 </div>
               </Card>
 
-              <Card variant="inset" className="p-2.5">
-                <div className="font-mono-tabular text-[10px] text-[#64748B] uppercase">
-                  Measured SNR
-                </div>
+              <Card variant="inset" className="p-3">
+                <div className="text-[11px] font-medium text-[#94A3B8]">Measured SNR</div>
                 <div
-                  className={`font-mono-tabular text-xl font-bold mt-0.5 ${
-                    dsp && dsp.snrDb < 14 ? 'text-[#F5A623]' : 'text-[#2EE6A6]'
+                  className={`font-mono-tabular text-xl font-bold mt-1 ${
+                    dsp && dsp.snrDb < 14 ? 'text-[#F59E0B]' : 'text-[#34D399]'
                   }`}
                 >
                   {dsp ? `${dsp.snrDb.toFixed(1)} dB` : '--'}
                 </div>
               </Card>
 
-              <Tooltip content="Raw adjacent-frame octave halving/doubling jumps caught before 5-frame median smoothing.">
-                <Card variant="inset" className="p-2.5 cursor-help">
-                  <div className="font-mono-tabular text-[10px] text-[#64748B] uppercase">
-                    F0 Octave Jumps
-                  </div>
-                  <div className="font-mono-tabular text-xl font-bold text-[#4CC9F0] mt-0.5">
-                    {dsp ? dsp.pitchStats.octaveJumpCount : '--'}
-                  </div>
-                </Card>
-              </Tooltip>
+              <Card variant="inset" className="p-3">
+                <Tooltip content="Raw adjacent-frame octave halving/doubling jumps caught before 5-frame median smoothing.">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors rounded"
+                  >
+                    <span>F0 octave jumps</span>
+                    <HelpCircle className="h-3 w-3 text-[#475569]" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <div className="font-mono-tabular text-xl font-bold text-[#38BDF8] mt-1">
+                  {dsp ? dsp.pitchStats.octaveJumpCount : '--'}
+                </div>
+              </Card>
             </div>
 
             {/* Word-by-word alignment diff */}
-            <Card variant="inset" className="p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px]">
+            <Card variant="inset" className="p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#94A3B8]">
-                  ALIGNMENT DIFF · <strong className="text-[#F8FAFC]">{source.title}</strong>
+                  Alignment diff · <strong className="text-[#F4F7FB]">{source.title}</strong>
                 </span>
-                <div className="flex flex-wrap items-center gap-3 text-[10px]">
-                  <span className="text-[#2EE6A6]">Match</span>
-                  <span className="text-[#FF6B77]">Substitution (ref→hyp)</span>
+                <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                  <span className="text-[#34D399]">Match</span>
+                  <span className="text-[#FDA4AF]">Substitution (ref→hyp)</span>
                   <span className="text-[#94A3B8] line-through">Deletion</span>
-                  <span className="text-[#F5A623]">+Insertion</span>
+                  <span className="text-[#FCD34D]">+Insertion</span>
                 </div>
               </div>
 
@@ -142,7 +144,7 @@ export function FailureLabPanel({
                     return (
                       <span
                         key={idx}
-                        className="rounded bg-[#2EE6A6]/10 px-1.5 py-0.5 text-[#A7F3D0]"
+                        className="rounded-md bg-[#34D399]/10 px-2 py-0.5 text-[#A7F3D0]"
                       >
                         {tok.hypothesis}
                       </span>
@@ -152,7 +154,7 @@ export function FailureLabPanel({
                     return (
                       <span
                         key={idx}
-                        className="rounded border border-[#FF5A67]/40 bg-[#FF5A67]/15 px-1.5 py-0.5 text-[#FF808A]"
+                        className="rounded-md border border-[#FB7185]/35 bg-[#FB7185]/14 px-2 py-0.5 text-[#FDA4AF]"
                       >
                         {tok.reference}→{tok.hypothesis}
                       </span>
@@ -162,7 +164,7 @@ export function FailureLabPanel({
                     return (
                       <span
                         key={idx}
-                        className="rounded bg-[#1E2530] px-1.5 py-0.5 text-[#94A3B8] line-through"
+                        className="rounded-md bg-white/[0.05] px-2 py-0.5 text-[#94A3B8] line-through"
                         title="Dropped by Whisper"
                       >
                         {tok.reference}
@@ -172,7 +174,7 @@ export function FailureLabPanel({
                   return (
                     <span
                       key={idx}
-                      className="rounded border border-[#F5A623]/40 bg-[#F5A623]/15 px-1.5 py-0.5 text-[#F5A623]"
+                      className="rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/14 px-2 py-0.5 text-[#FCD34D]"
                       title="Inserted by Whisper"
                     >
                       +{tok.hypothesis}
@@ -183,7 +185,7 @@ export function FailureLabPanel({
             </Card>
           </div>
         ) : (
-          <div className="rounded-md border border-dashed border-[#2A3340] bg-[#0D1016] p-4 text-xs text-[#94A3B8]">
+          <div className="rounded-xl border border-dashed border-white/[0.10] bg-[#0B0E15] p-5 text-xs text-[#94A3B8]">
             Select any built-in sample (or click &ldquo;Load &amp; Run Noisy Stress Sample&rdquo;)
             to run a live Word Error Rate alignment against its reference script. Custom recordings
             and uploaded files do not have a reference ground truth.
@@ -192,14 +194,14 @@ export function FailureLabPanel({
       </Card>
 
       {/* 3 Verified AI & DSP Failure Modes */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         <Card variant="elevated" className="p-4 space-y-2.5 flex flex-col justify-between">
           <div className="space-y-2">
             <Badge tone="coral">
               <AlertOctagon className="h-3 w-3" aria-hidden="true" />
-              01 · Disfluency Smoothing
+              01 · Disfluency smoothing
             </Badge>
-            <h4 className="font-display text-sm font-semibold text-[#F8FAFC]">
+            <h4 className="font-display text-sm font-semibold text-[#F4F7FB]">
               Whisper drops quiet &ldquo;um&rdquo; and &ldquo;uh&rdquo; tokens
             </h4>
             <p className="text-xs text-[#94A3B8] leading-relaxed">
@@ -208,7 +210,7 @@ export function FailureLabPanel({
               &ldquo;you know&rdquo;) remain visible.
             </p>
           </div>
-          <p className="text-[11px] text-[#CBD5E1] pt-2 border-t border-[#232B36]">
+          <p className="text-[11px] text-[#CBD5E1] pt-2.5 border-t border-white/[0.06] leading-relaxed">
             <strong>Mitigation:</strong> CadenceLab pairs lexical filler tagging with raw Web Audio
             pause/stall segmentation so hesitation gaps stay visible even when Whisper cleans text.
           </p>
@@ -218,9 +220,9 @@ export function FailureLabPanel({
           <div className="space-y-2">
             <Badge tone="amber">
               <AlertOctagon className="h-3 w-3" aria-hidden="true" />
-              02 · Low-SNR &amp; Clipping Drift
+              02 · Low-SNR &amp; clipping drift
             </Badge>
-            <h4 className="font-display text-sm font-semibold text-[#F8FAFC]">
+            <h4 className="font-display text-sm font-semibold text-[#F4F7FB]">
               Rapid domain jargon degrades under noise
             </h4>
             <p className="text-xs text-[#94A3B8] leading-relaxed">
@@ -229,9 +231,9 @@ export function FailureLabPanel({
               &ldquo;WebGPU&rdquo; or &ldquo;autocorrelation&rdquo;) and skew WPM counts.
             </p>
           </div>
-          <p className="text-[11px] text-[#CBD5E1] pt-2 border-t border-[#232B36]">
+          <p className="text-[11px] text-[#CBD5E1] pt-2.5 border-t border-white/[0.06] leading-relaxed">
             <strong>Mitigation:</strong> Live SNR (dB) and clipping (%) meters flag degraded clips
-            with a <code className="font-mono-tabular text-[#F5A623]">LOW SNR CAUTION</code> badge
+            with a <code className="font-mono-tabular text-[#FCD34D]">LOW SNR CAUTION</code> badge
             on the score card before you trust noisy metrics.
           </p>
         </Card>
@@ -240,9 +242,9 @@ export function FailureLabPanel({
           <div className="space-y-2">
             <Badge tone="cyan">
               <AlertOctagon className="h-3 w-3" aria-hidden="true" />
-              03 · Pitch F0 Octave Errors
+              03 · Pitch F0 octave errors
             </Badge>
-            <h4 className="font-display text-sm font-semibold text-[#F8FAFC]">
+            <h4 className="font-display text-sm font-semibold text-[#F4F7FB]">
               YIN can halve or double creaky voice F0
             </h4>
             <p className="text-xs text-[#94A3B8] leading-relaxed">
@@ -251,7 +253,7 @@ export function FailureLabPanel({
               min/max pitch span.
             </p>
           </div>
-          <p className="text-[11px] text-[#CBD5E1] pt-2 border-t border-[#232B36]">
+          <p className="text-[11px] text-[#CBD5E1] pt-2.5 border-t border-white/[0.06] leading-relaxed">
             <strong>Mitigation:</strong> CadenceLab applies a 5-frame median smoother, measures
             robust 10th-to-90th percentile semitone spread, and reports raw octave jump counts.
           </p>
@@ -259,11 +261,11 @@ export function FailureLabPanel({
       </div>
 
       {/* Transparent Architecture & Open-Source Disclosure */}
-      <Card className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <Card className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2 font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#2EE6A6]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
             <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
-            Local Inference Architecture
+            Local inference architecture
           </div>
           <p className="text-[#94A3B8] leading-relaxed">
             Audio decoding, RMS envelopes, VAD pause segmentation, and YIN F0 pitch tracking run
@@ -273,18 +275,18 @@ export function FailureLabPanel({
             inside a dedicated Web Worker with WebGPU acceleration and automatic WASM q8 fallback.
           </p>
           {activeBackend && (
-            <p className="font-mono-tabular text-[11px] text-[#CBD5E1]">
+            <p className="font-mono-tabular text-[11px] text-[#CBD5E1] pt-1">
               Active runtime backend:{' '}
-              <strong className="text-[#2EE6A6]">{activeBackend.toUpperCase()}</strong>
+              <strong className="text-[#34D399]">{activeBackend.toUpperCase()}</strong>
               {fallbackReason ? ` (${fallbackReason})` : ''}
             </p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2 font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[#4CC9F0]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#7DD3FC]">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Credits &amp; Hackathon Disclosure
+            Credits &amp; hackathon disclosure
           </div>
           <p className="text-[#94A3B8] leading-relaxed">
             Built with React 19, TypeScript, Tailwind CSS v4, Radix UI Primitives, Motion physics

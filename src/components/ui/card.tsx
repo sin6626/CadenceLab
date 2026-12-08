@@ -2,18 +2,20 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  readonly variant?: 'panel' | 'elevated' | 'inset';
+  readonly variant?: 'panel' | 'elevated' | 'inset' | 'hero';
 }
 
 const CARD_VARIANTS: Record<NonNullable<CardProps['variant']>, string> = {
   panel:
-    'bg-[#12161D]/95 border border-[#232B36] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_28px_rgba(0,0,0,0.28)]',
+    'bg-[#111620]/95 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_32px_rgba(0,0,0,0.34)]',
   elevated:
-    'bg-[#151B23]/95 border border-[#27303D] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_6px_22px_rgba(0,0,0,0.26)]',
+    'bg-[#131926]/95 border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_12px_36px_rgba(0,0,0,0.38)]',
   inset:
-    'bg-[#0D1016] border border-[#202731] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]',
+    'bg-[#0C0F16] border border-white/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]',
+  hero:
+    'bg-[#10151F]/98 border border-white/[0.10] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_54px_rgba(0,0,0,0.52)]',
 };
 
 export function Card({ variant = 'panel', className, ...props }: CardProps) {
-  return <div className={cn('rounded-lg', CARD_VARIANTS[variant], className)} {...props} />;
+  return <div className={cn('rounded-xl', CARD_VARIANTS[variant], className)} {...props} />;
 }

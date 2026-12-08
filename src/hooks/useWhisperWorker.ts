@@ -133,12 +133,14 @@ export function useWhisperWorker(onResult: (outcome: WhisperTranscriptionOutcome
     setJobState((prev) =>
       prev.status === 'ready'
         ? { status: 'transcribing', backend: prev.backend, startedAt: performance.now() }
-        : {
-            status: 'loading-model',
-            progressPct: prev.status === 'loading-model' ? prev.progressPct : 2,
-            file: 'Preparing Xenova/whisper-tiny.en...',
-            backend: preferredBackend ?? activeBackend ?? 'wasm',
-          },
+        : prev.status === 'loading-model'
+          ? prev
+          : {
+              status: 'loading-model',
+              progressPct: 2,
+              file: 'Preparing Xenova/whisper-tiny.en...',
+              backend: preferredBackend ?? activeBackend ?? 'wasm',
+            },
     );
 
     worker.postMessage(payload, [transferableCopy.buffer]);
