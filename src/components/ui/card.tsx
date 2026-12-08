@@ -7,15 +7,15 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const CARD_VARIANTS: Record<NonNullable<CardProps['variant']>, string> = {
   panel:
-    'bg-[#111620]/95 border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_32px_rgba(0,0,0,0.34)]',
+    'rounded-2xl bg-white border border-[#E5E2D9] shadow-[0_1px_2px_rgba(20,21,24,0.04),0_12px_30px_-14px_rgba(20,21,24,0.08)]',
   elevated:
-    'bg-[#131926]/95 border border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_12px_36px_rgba(0,0,0,0.38)]',
+    'rounded-2xl bg-white border border-[#E5E2D9] shadow-[0_1px_2px_rgba(20,21,24,0.04),0_14px_34px_-16px_rgba(20,21,24,0.09)]',
   inset:
-    'bg-[#0C0F16] border border-white/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]',
+    'rounded-xl bg-[#FAF9F5] border border-[#E8E5DC] shadow-[inset_0_1px_2px_rgba(20,21,24,0.035)]',
   hero:
-    'bg-[#10151F]/98 border border-white/[0.10] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_54px_rgba(0,0,0,0.52)]',
+    'rounded-2xl bg-white border border-[#E2DFD5] shadow-[0_1px_3px_rgba(20,21,24,0.05),0_18px_42px_-18px_rgba(20,21,24,0.11)]',
 };
 
 export function Card({ variant = 'panel', className, ...props }: CardProps) {
-  return <div className={cn('rounded-xl', CARD_VARIANTS[variant], className)} {...props} />;
+  return <div className={cn(CARD_VARIANTS[variant], className)} {...props} />;
 }

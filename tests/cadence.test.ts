@@ -6,6 +6,8 @@ import {
   computeWer,
   createTakeSnapshot,
   detectFillers,
+  formatFillerJumpLabel,
+  formatFillerLabel,
   generateTightenedScript,
   sanitizeWhisperChunks,
 } from '../src/lib/analysis/cadence';
@@ -81,6 +83,30 @@ describe('Cadence analysis engine', () => {
     const { fillers } = detectFillers(words);
 
     expect(fillers.map((f) => f.phrase)).toEqual(['um', 'basically', 'like', 'you know']);
+  });
+
+  it('formats multi-word filler jump labels with canonical spacing and handles glued Whisper tokens', () => {
+    expect(formatFillerLabel('you know')).toBe('you know');
+    expect(formatFillerLabel('youknow')).toBe('you know');
+    expect(formatFillerLabel('sort  of')).toBe('sort of');
+    expect(formatFillerLabel('sortof')).toBe('sort of');
+    expect(formatFillerLabel('kindof')).toBe('kind of');
+    expect(formatFillerJumpLabel('you know', 8.3)).toBe('you know @0:08.3');
+    expect(formatFillerJumpLabel('youknow', 8.3)).toBe('you know @0:08.3');
+    expect(formatFillerJumpLabel('sort of', 9.9)).toBe('sort of @0:09.9');
+
+    const gluedChunks: RawWhisperChunk[] = [
+      { text: 'Actually,', timestamp: [7.6, 8.0] },
+      { text: 'youknow,', timestamp: [8.3, 8.7] },
+      { text: 'sortof', timestamp: [9.9, 10.3] },
+    ];
+    const words = sanitizeWhisperChunks(gluedChunks, 12);
+    const { fillers } = detectFillers(words);
+    expect(fillers.map((f) => formatFillerJumpLabel(f.phrase, f.startSec))).toEqual([
+      'actually @0:07.6',
+      'you know @0:08.3',
+      'sort of @0:09.9',
+    ]);
   });
 
   it('computes rolling pace buckets and flags >190 WPM stretches as rush', () => {

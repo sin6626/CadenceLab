@@ -449,7 +449,7 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen text-[#F4F7FB] studio-backdrop flex flex-col">
+    <div className="min-h-screen text-[#141518] studio-backdrop flex flex-col">
       <HeaderBar
         jobState={jobState}
         activeBackend={activeBackend}
@@ -491,7 +491,7 @@ export function App() {
         {decodeError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/12 px-4 py-3 text-sm text-[#FDA4AF]"
+            className="flex items-center gap-2 rounded-xl border border-[#F5C2B2] bg-[#FFF1EC] px-4 py-3 text-sm text-[#B92B0C]"
           >
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{decodeError}</span>
@@ -544,7 +544,7 @@ export function App() {
                   >
                     <span className="inline-flex items-center gap-2">
                       <Icon
-                        className={`h-4 w-4 ${selected ? 'text-[#34D399]' : 'text-[#64748B]'}`}
+                        className={`h-4 w-4 ${selected ? 'text-[#0F9D78]' : 'text-[#636976]'}`}
                         aria-hidden="true"
                       />
                       <span>{tab.label}</span>
@@ -630,8 +630,8 @@ export function App() {
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.06] bg-[#080A0F]/90 mt-8">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+      <footer className="border-t border-[#E5E2D9] bg-[#F5F4EF] mt-10">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#636976]">
           <span>CadenceLab · Zero-upload browser-local speech &amp; pitch studio</span>
           <span className="font-mono-tabular text-[11px]">
             Xenova/whisper-tiny.en (Transformers.js) · Web Audio DSP

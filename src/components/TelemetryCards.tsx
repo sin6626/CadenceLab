@@ -11,7 +11,7 @@ import {
   CornerDownRight,
 } from 'lucide-react';
 import type { CadenceAnalysis, DspAnalysis, WhisperJobState } from '../types';
-import { formatTime } from '../lib/analysis/cadence';
+import { formatFillerLabel, formatTime } from '../lib/analysis/cadence';
 import {
   Badge,
   Button,
@@ -42,28 +42,16 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
 
   const scoreValue = cadence ? Math.max(0, Math.min(100, cadence.score.total)) : 0;
   const scoreStrokeColor = !cadence
-    ? '#334155'
+    ? '#D7D3C8'
     : lowAcousticConfidence
-      ? '#F59E0B'
+      ? '#D97706'
       : cadence.score.total >= 85
-        ? '#34D399'
+        ? '#0F9D78'
         : cadence.score.total >= 70
-          ? '#38BDF8'
+          ? '#2563EB'
           : cadence.score.total >= 55
-            ? '#F59E0B'
-            : '#FB7185';
-
-  const scoreTone = !cadence
-    ? 'text-[#64748B]'
-    : lowAcousticConfidence
-      ? 'text-[#FCD34D]'
-      : cadence.score.total >= 85
-        ? 'text-[#34D399]'
-        : cadence.score.total >= 70
-          ? 'text-[#38BDF8]'
-          : cadence.score.total >= 55
-            ? 'text-[#F59E0B]'
-            : 'text-[#FB7185]';
+            ? '#D97706'
+            : '#E5481F';
 
   // Map WPM to 0-100% gauge range (80..260 WPM)
   const wpmPct = cadence
@@ -80,16 +68,26 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
   const pitchMaxScale = 320;
   const mapHzPct = (hz: number) =>
     Math.max(0, Math.min(100, ((hz - pitchMinScale) / (pitchMaxScale - pitchMinScale)) * 100));
-  const p10Pct = dsp?.pitchStats.p10Hz !== null && dsp?.pitchStats.p10Hz !== undefined ? mapHzPct(dsp.pitchStats.p10Hz) : 0;
-  const p90Pct = dsp?.pitchStats.p90Hz !== null && dsp?.pitchStats.p90Hz !== undefined ? mapHzPct(dsp.pitchStats.p90Hz) : 0;
-  const medianPct = dsp?.pitchStats.medianHz !== null && dsp?.pitchStats.medianHz !== undefined ? mapHzPct(dsp.pitchStats.medianHz) : 0;
+  const p10Pct =
+    dsp?.pitchStats.p10Hz !== null && dsp?.pitchStats.p10Hz !== undefined
+      ? mapHzPct(dsp.pitchStats.p10Hz)
+      : 0;
+  const p90Pct =
+    dsp?.pitchStats.p90Hz !== null && dsp?.pitchStats.p90Hz !== undefined
+      ? mapHzPct(dsp.pitchStats.p90Hz)
+      : 0;
+  const medianPct =
+    dsp?.pitchStats.medianHz !== null && dsp?.pitchStats.medianHz !== undefined
+      ? mapHzPct(dsp.pitchStats.medianHz)
+      : 0;
 
   // First timestamp lookup for clickable filler-chip jumps
   const firstFillerByPhrase = new Map<string, number>();
   if (cadence) {
     for (const f of cadence.fillers) {
-      if (!firstFillerByPhrase.has(f.phrase)) {
-        firstFillerByPhrase.set(f.phrase, f.startSec);
+      const canonical = formatFillerLabel(f.phrase);
+      if (!firstFillerByPhrase.has(canonical)) {
+        firstFillerByPhrase.set(canonical, f.startSec);
       }
     }
   }
@@ -97,14 +95,14 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
   return (
     <section
       aria-label="Telemetry metrics"
-      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
     >
-      {/* 1. Cadence Score with SVG Semi-Circular Radial Arc Gauge + Formula Popover */}
-      <Card className="p-4 flex flex-col justify-between">
+      {/* 1. Cadence Score with Tactile Semi-Circular Arc Gauge + Formula Popover */}
+      <Card className="p-5 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8]">
-              <Award className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B505B]">
+              <Award className="h-3.5 w-3.5 text-[#0F9D78]" aria-hidden="true" />
               Cadence score
             </span>
 
@@ -113,21 +111,21 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                 <Button
                   variant="surface"
                   size="xs"
-                  className="h-6 px-2 text-[11px]"
+                  className="h-6.5 rounded-full px-2.5 text-[11px]"
                   aria-expanded={formulaOpen}
                 >
-                  <Info className="h-3 w-3 text-[#38BDF8]" aria-hidden="true" />
+                  <Info className="h-3 w-3 text-[#2563EB]" aria-hidden="true" />
                   Formula
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="end" className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#F4F7FB]">
+                  <span className="text-xs font-semibold text-[#141518]">
                     Transparent score weights
                   </span>
                   <PopoverClose
                     aria-label="Close formula breakdown"
-                    className="rounded-md p-0.5 text-[#94A3B8] hover:text-white transition-colors"
+                    className="rounded-md p-0.5 text-[#636976] hover:text-[#141518] hover:bg-[#F2F0EA] transition-colors"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </PopoverClose>
@@ -135,19 +133,19 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
 
                 <div className="space-y-2.5 text-xs">
                   {[
-                    { label: 'Speaking pace (35%)', val: cadence?.score.paceScore, color: '#34D399' },
-                    { label: 'Filler cleanliness (30%)', val: cadence?.score.fillerScore, color: '#FB7185' },
-                    { label: 'Pause & stall control (20%)', val: cadence?.score.pauseScore, color: '#F59E0B' },
-                    { label: 'Pitch expressiveness (15%)', val: cadence?.score.expressivenessScore, color: '#38BDF8' },
+                    { label: 'Speaking pace (35%)', val: cadence?.score.paceScore, color: '#0F9D78' },
+                    { label: 'Filler cleanliness (30%)', val: cadence?.score.fillerScore, color: '#E5481F' },
+                    { label: 'Pause & stall control (20%)', val: cadence?.score.pauseScore, color: '#D97706' },
+                    { label: 'Pitch expressiveness (15%)', val: cadence?.score.expressivenessScore, color: '#2563EB' },
                   ].map((row) => (
                     <div key={row.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-[#CBD5E1]">
-                        <span className="text-[#94A3B8]">{row.label}</span>
+                      <div className="flex items-center justify-between text-[#141518]">
+                        <span className="text-[#4B505B]">{row.label}</span>
                         <span className="font-mono-tabular font-semibold">
                           {row.val !== undefined ? `${row.val}/100` : '--'}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-[#ECEAE3] overflow-hidden">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${row.val ?? 0}%` }}
@@ -160,7 +158,7 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                   ))}
                 </div>
 
-                <p className="text-[11px] text-[#64748B] leading-snug pt-2 border-t border-white/[0.07]">
+                <p className="text-[11px] text-[#636976] leading-snug pt-2 border-t border-[#EAE7DF]">
                   Deterministic weights over local DSP and Whisper timestamps. Zero opaque LLM
                   scoring.
                 </p>
@@ -168,7 +166,7 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
             </Popover>
           </div>
 
-          {/* Semi-circular studio arc gauge */}
+          {/* Semi-circular editorial arc gauge */}
           <div className="flex items-center justify-between gap-3 mt-1">
             <div className="relative w-[124px] h-[72px] shrink-0">
               <svg
@@ -179,7 +177,7 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                 <path
                   d={SCORE_ARC_PATH}
                   fill="none"
-                  stroke="rgba(255,255,255,0.08)"
+                  stroke="#E7E4DC"
                   strokeWidth="9"
                   strokeLinecap="round"
                 />
@@ -192,9 +190,6 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                   initial={{ pathLength: 0 }}
                   animate={{ pathLength: cadence ? scoreValue / 100 : 0 }}
                   transition={smoothSpring}
-                  style={{
-                    filter: cadence ? `drop-shadow(0 0 6px ${scoreStrokeColor}66)` : undefined,
-                  }}
                 />
               </svg>
               <div className="absolute inset-x-0 bottom-0.5 flex flex-col items-center">
@@ -203,11 +198,13 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                   initial={{ opacity: 0.4, y: 2 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={snappySpring}
-                  className={`font-mono-tabular text-[26px] leading-none font-bold tracking-tight ${scoreTone}`}
+                  className={`font-mono-tabular text-[26px] leading-none font-bold tracking-tight ${
+                    cadence ? 'text-[#141518]' : 'text-[#636976]'
+                  }`}
                 >
                   {cadence ? cadence.score.total : isWaitingAi ? '…' : '--'}
                 </motion.span>
-                <span className="font-mono-tabular text-[10px] text-[#64748B] mt-0.5">/ 100</span>
+                <span className="font-mono-tabular text-[10px] text-[#636976] mt-0.5">/ 100</span>
               </div>
             </div>
 
@@ -221,13 +218,15 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                         ? 'mint'
                         : cadence.score.total >= 70
                           ? 'cyan'
-                          : 'neutral'
+                          : cadence.score.total >= 55
+                            ? 'amber'
+                            : 'coral'
                   }
                 >
                   {lowAcousticConfidence ? 'LOW SNR CAUTION' : cadence.score.grade}
                 </Badge>
               )}
-              <span className="text-[11px] text-[#64748B] text-right">
+              <span className="text-[11px] text-[#636976] text-right">
                 {cadence
                   ? `${cadence.words.length} words analyzed`
                   : isWaitingAi
@@ -238,7 +237,7 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
           </div>
         </div>
 
-        <p className="mt-3 pt-2.5 border-t border-white/[0.06] text-xs text-[#94A3B8] leading-relaxed">
+        <p className="mt-3.5 pt-3 border-t border-[#EEEBE3] text-xs text-[#4B505B] leading-relaxed">
           {cadence
             ? lowAcousticConfidence && dsp
               ? `Low acoustic SNR (${dsp.snrDb.toFixed(1)} dB) degrades Whisper accuracy and masks soft fillers; inspect Failure Lab.`
@@ -249,21 +248,21 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
         </p>
       </Card>
 
-      {/* 2. Speaking Pace with Target-Zone Gauge */}
-      <Card className="p-4 flex flex-col justify-between">
+      {/* 2. Speaking Pace with Target-Zone Track */}
+      <Card className="p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <Tooltip content="Average words per minute across clip duration, plus peak 3-second rolling window WPM.">
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors rounded"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B505B] hover:text-[#141518] transition-colors rounded"
               >
-                <Gauge className="h-3.5 w-3.5 text-[#F59E0B]" aria-hidden="true" />
+                <Gauge className="h-3.5 w-3.5 text-[#D97706]" aria-hidden="true" />
                 <span>Speaking pace</span>
-                <HelpCircle className="h-3 w-3 text-[#475569]" aria-hidden="true" />
+                <HelpCircle className="h-3 w-3 text-[#7C828F]" aria-hidden="true" />
               </button>
             </Tooltip>
-            <span className="font-mono-tabular text-[11px] text-[#64748B]">Target 130–160</span>
+            <span className="font-mono-tabular text-[11px] text-[#636976]">Target 130–160</span>
           </div>
 
           <div className="flex items-baseline gap-2">
@@ -274,71 +273,71 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
               transition={snappySpring}
               className={`font-mono-tabular text-3xl font-bold tracking-tight ${
                 !cadence
-                  ? 'text-[#64748B]'
+                  ? 'text-[#636976]'
                   : cadence.avgWpm > 190
-                    ? 'text-[#FB7185]'
+                    ? 'text-[#C73814]'
                     : cadence.avgWpm > 165
-                      ? 'text-[#F59E0B]'
-                      : 'text-[#34D399]'
+                      ? 'text-[#B45309]'
+                      : 'text-[#06694E]'
               }`}
             >
               {cadence ? cadence.avgWpm : isWaitingAi ? '…' : '--'}
             </motion.span>
-            <span className="text-xs text-[#94A3B8]">WPM avg</span>
+            <span className="text-xs text-[#4B505B]">WPM avg</span>
             {cadence && (
-              <span className="ml-auto font-mono-tabular text-xs text-[#94A3B8]">
-                Peak <strong className="text-[#F4F7FB]">{cadence.peakWpm}</strong>
+              <span className="ml-auto font-mono-tabular text-xs text-[#636976]">
+                Peak <strong className="text-[#141518]">{cadence.peakWpm}</strong>
               </span>
             )}
           </div>
         </div>
 
         {/* Horizontal WPM target-zone gauge */}
-        <div className="mt-4 space-y-2">
-          <div className="relative h-2.5 rounded-full bg-[#0A0D14] border border-white/[0.07]">
-            {/* Ideal 130–160 WPM studio band */}
+        <div className="mt-5 space-y-2">
+          <div className="relative h-2.5 rounded-full bg-[#ECEAE3] border border-[#DFDCD2] shadow-[inset_0_1px_1px_rgba(20,21,24,0.06)]">
+            {/* Ideal 130–160 WPM mint target band */}
             <div
-              className="absolute top-0 bottom-0 rounded-full bg-[#34D399]/28 border border-[#34D399]/60"
+              className="absolute top-0 bottom-0 rounded-full bg-[#D1FAE5] border border-[#6EE7B7]"
               style={{ left: `${idealLeftPct}%`, width: `${idealWidthPct}%` }}
             />
-            {/* Subtle Peak marker */}
+            {/* Amber Peak marker */}
             {cadence && (
               <div
-                className="absolute top-0.5 bottom-0.5 w-1 -ml-0.5 rounded-full bg-[#F59E0B]/70"
+                className="absolute top-0.5 bottom-0.5 w-1 -ml-0.5 rounded-full bg-[#D97706]"
                 style={{ left: `${peakPct}%` }}
                 aria-hidden="true"
               />
             )}
-            {/* Luminous Avg marker */}
+            {/* Tactile ink Avg thumb */}
             {cadence && (
               <motion.div
                 initial={false}
                 animate={{ left: `${wpmPct}%` }}
                 transition={smoothSpring}
-                className="absolute top-1/2 -translate-y-1/2 -ml-1.5 h-3.5 w-3.5 rounded-full border-2 border-[#080A0F] bg-[#F4F7FB] shadow-[0_0_10px_rgba(244,247,251,0.75)]"
+                className="absolute top-1/2 -translate-y-1/2 -ml-1.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#141518] shadow-[0_1px_5px_rgba(20,21,24,0.38)]"
               />
             )}
           </div>
-          <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#64748B]">
+          <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#636976]">
             <span>80</span>
-            <span className="text-[#6EE7B7]">130–160 ideal</span>
+            <span className="font-medium text-[#06694E]">130–160 ideal</span>
             <span>260 WPM</span>
           </div>
         </div>
       </Card>
 
-      {/* 3. Filler Density with Clickable Jump-to-Timestamp Chips */}
-      <Card className="p-4 flex flex-col justify-between">
+      {/* 3. Filler Density with Clickable Editorial Vermilion Chips */}
+      <Card className="p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <Tooltip content="Lexical fillers detected per minute (um, uh, like, basically, actually, you know, sort of, kind of). Click any chip to jump to its first occurrence.">
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors rounded"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B505B] hover:text-[#141518] transition-colors rounded"
               >
-                <MessageSquareWarning className="h-3.5 w-3.5 text-[#FB7185]" aria-hidden="true" />
+                <MessageSquareWarning className="h-3.5 w-3.5 text-[#E5481F]" aria-hidden="true" />
                 <span>Filler density</span>
-                <HelpCircle className="h-3 w-3 text-[#475569]" aria-hidden="true" />
+                <HelpCircle className="h-3 w-3 text-[#7C828F]" aria-hidden="true" />
               </button>
             </Tooltip>
             {cadence && (
@@ -356,30 +355,31 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
               transition={snappySpring}
               className={`font-mono-tabular text-3xl font-bold tracking-tight ${
                 !cadence
-                  ? 'text-[#64748B]'
+                  ? 'text-[#636976]'
                   : cadence.fillersPerMin === 0
-                    ? 'text-[#34D399]'
+                    ? 'text-[#06694E]'
                     : cadence.fillersPerMin <= 3
-                      ? 'text-[#F59E0B]'
-                      : 'text-[#FB7185]'
+                      ? 'text-[#B45309]'
+                      : 'text-[#D63B14]'
               }`}
             >
               {cadence ? cadence.fillersPerMin.toFixed(1) : isWaitingAi ? '…' : '--'}
             </motion.span>
-            <span className="text-xs text-[#94A3B8]">/ min</span>
+            <span className="text-xs text-[#4B505B]">/ min</span>
           </div>
 
           {cadence && cadence.topFillerCounts.length > 0 ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {cadence.topFillerCounts.slice(0, 4).map((item) => {
-                const firstSec = firstFillerByPhrase.get(item.phrase);
+                const label = formatFillerLabel(item.phrase);
+                const firstSec = firstFillerByPhrase.get(label);
                 return (
                   <Tooltip
-                    key={item.phrase}
+                    key={label}
                     content={
                       firstSec !== undefined
-                        ? `Jump to first "${item.phrase}" at ${formatTime(firstSec)}`
-                        : `Detected "${item.phrase}" ${item.count} times`
+                        ? `Jump to first "${label}" at ${formatTime(firstSec)}`
+                        : `Detected "${label}" ${item.count} times`
                     }
                   >
                     <button
@@ -389,42 +389,42 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                           onSeek(Math.max(0, firstSec - 0.8), true);
                         }
                       }}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#FB7185]/30 bg-[#FB7185]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#FB7185]/22 hover:border-[#FB7185]/55 hover:text-[#FECDD3] transition-colors"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#F5C2B2] bg-[#FFF1EC] px-2.5 py-0.5 text-xs font-medium text-[#B92B0C] hover:bg-[#FFE3D8] hover:border-[#E5481F]/60 hover:text-[#9A2108] transition-colors"
                     >
-                      <CornerDownRight className="h-2.5 w-2.5 opacity-75" aria-hidden="true" />
-                      <span>{item.phrase}</span>
-                      <span className="font-mono-tabular opacity-85">×{item.count}</span>
+                      <CornerDownRight className="h-2.5 w-2.5 opacity-75 shrink-0" aria-hidden="true" />
+                      <span className="[word-spacing:0.16em]">{label}</span>
+                      <span className="font-mono-tabular text-[11px] opacity-85">×{item.count}</span>
                     </button>
                   </Tooltip>
                 );
               })}
             </div>
           ) : (
-            <p className="mt-3 text-xs text-[#94A3B8]">
+            <p className="mt-3 text-xs text-[#4B505B]">
               {cadence ? 'No lexical fillers detected in transcript.' : 'Pending transcript scan.'}
             </p>
           )}
         </div>
 
-        <p className="mt-3 pt-2 border-t border-white/[0.06] text-[11px] text-[#64748B] leading-snug">
+        <p className="mt-3.5 pt-2.5 border-t border-[#EEEBE3] text-[11px] text-[#636976] leading-snug">
           {cadence && cadence.topFillerCounts.length > 0
             ? 'Click any chip to jump directly to its first timestamp.'
             : 'Whisper can smooth soft hesitations; inspect pause bands alongside text.'}
         </p>
       </Card>
 
-      {/* 4. Pause & Pitch Expressiveness with Hz / Semitone Spectrum Bar */}
-      <Card className="p-4 flex flex-col justify-between">
+      {/* 4. Pause & Pitch Expressiveness with Cobalt F0 Spectrum Bar */}
+      <Card className="p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <Tooltip content="10th-to-90th percentile YIN fundamental frequency range in semitones. Spread below 3.5 st triggers monotone caution.">
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#E2E8F0] transition-colors rounded"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4B505B] hover:text-[#141518] transition-colors rounded"
               >
-                <AudioLines className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <AudioLines className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
                 <span>Pause &amp; pitch</span>
-                <HelpCircle className="h-3 w-3 text-[#475569]" aria-hidden="true" />
+                <HelpCircle className="h-3 w-3 text-[#7C828F]" aria-hidden="true" />
               </button>
             </Tooltip>
             {dsp?.pitchStats.monotoneWarning && <Badge tone="amber">Monotone</Badge>}
@@ -436,21 +436,21 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
               initial={{ opacity: 0.4, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
               transition={snappySpring}
-              className="font-mono-tabular text-3xl font-bold tracking-tight text-[#38BDF8]"
+              className="font-mono-tabular text-3xl font-bold tracking-tight text-[#1D4ED8]"
             >
               {dsp ? dsp.pitchStats.rangeSemitones.toFixed(1) : '--'}
             </motion.span>
-            <span className="text-xs text-[#94A3B8]">semitones</span>
+            <span className="text-xs text-[#4B505B]">semitones</span>
             {dsp?.pitchStats.medianHz && (
-              <span className="ml-auto font-mono-tabular text-xs text-[#94A3B8]">
+              <span className="ml-auto font-mono-tabular text-xs font-medium text-[#4B505B]">
                 {Math.round(dsp.pitchStats.medianHz)} Hz
               </span>
             )}
           </div>
 
           {/* Vocal F0 Hz / Semitone Spectrum Bar */}
-          <div className="mt-3 space-y-1">
-            <div className="relative h-2 rounded-full bg-[#0A0D14] border border-white/[0.07] overflow-hidden">
+          <div className="mt-3.5 space-y-1.5">
+            <div className="relative h-2 rounded-full bg-[#ECEAE3] border border-[#DFDCD2] overflow-hidden">
               {dsp && dsp.pitchStats.p10Hz !== null && dsp.pitchStats.p90Hz !== null && (
                 <>
                   <motion.div
@@ -460,17 +460,17 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
                       width: `${Math.max(4, p90Pct - p10Pct)}%`,
                     }}
                     transition={smoothSpring}
-                    className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-[#34D399] to-[#38BDF8] opacity-85"
+                    className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-[#0F9D78] to-[#2563EB]"
                   />
                   <div
-                    className="absolute top-0 bottom-0 w-0.5 bg-[#F4F7FB]"
+                    className="absolute top-0 bottom-0 w-0.5 bg-[#141518]"
                     style={{ left: `${medianPct}%` }}
                     aria-hidden="true"
                   />
                 </>
               )}
             </div>
-            <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#64748B]">
+            <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#636976]">
               <span>
                 {dsp?.pitchStats.p10Hz ? `${Math.round(dsp.pitchStats.p10Hz)} Hz` : '75 Hz'}
               </span>
@@ -482,24 +482,24 @@ export function TelemetryCards({ dsp, cadence, jobState, onSeek }: TelemetryCard
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.06] text-xs">
+        <div className="mt-3.5 grid grid-cols-3 gap-2 pt-3 border-t border-[#EEEBE3] text-xs">
           <div>
-            <div className="text-[#64748B] text-[11px]">Pause %</div>
-            <div className="font-mono-tabular text-[#E2E8F0] font-semibold">
+            <div className="text-[#636976] text-[11px]">Pause %</div>
+            <div className="font-mono-tabular text-[#141518] font-semibold">
               {dsp ? `${(dsp.pauseRatio * 100).toFixed(0)}%` : '--'}
             </div>
           </div>
           <div>
-            <div className="text-[#64748B] text-[11px]">Deliberate</div>
-            <div className="font-mono-tabular text-[#34D399] font-semibold">
+            <div className="text-[#636976] text-[11px]">Deliberate</div>
+            <div className="font-mono-tabular text-[#06694E] font-semibold">
               {dsp ? dsp.deliberatePauseCount : '--'}
             </div>
           </div>
           <div>
-            <div className="text-[#64748B] text-[11px]">Stalls</div>
+            <div className="text-[#636976] text-[11px]">Stalls</div>
             <div
               className={`font-mono-tabular font-semibold ${
-                dsp && dsp.stallCount > 0 ? 'text-[#FB7185]' : 'text-[#E2E8F0]'
+                dsp && dsp.stallCount > 0 ? 'text-[#C73814]' : 'text-[#141518]'
               }`}
             >
               {dsp ? dsp.stallCount : '--'}

@@ -22,12 +22,12 @@ export function Slider({
       )}
       {...props}
     >
-      <RadixSlider.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-white/[0.08]">
-        <RadixSlider.Range className="absolute h-full bg-gradient-to-r from-[#34D399] to-[#38BDF8]" />
+      <RadixSlider.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-[#DFDCD2]">
+        <RadixSlider.Range className="absolute h-full bg-[#0F9D78]" />
       </RadixSlider.Track>
       <RadixSlider.Thumb
         aria-label={ariaLabel}
-        className="block h-3.5 w-3.5 rounded-full border border-[#34D399]/80 bg-[#F4F7FB] shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform hover:scale-115 focus-visible:outline-2 focus-visible:outline-[#34D399] focus-visible:outline-offset-2"
+        className="block h-3.5 w-3.5 rounded-full border-[1.5px] border-[#141518] bg-white shadow-[0_1px_4px_rgba(20,21,24,0.24)] transition-transform hover:scale-115 focus-visible:outline-2 focus-visible:outline-[#0F9D78] focus-visible:outline-offset-2"
       />
     </RadixSlider.Root>
   );

@@ -14,7 +14,7 @@ export function TabsList({
   return (
     <RadixTabs.List
       className={cn(
-        'flex flex-col sm:inline-flex sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1 rounded-xl border border-white/[0.07] bg-[#0C0F16] p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]',
+        'flex flex-col sm:inline-flex sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1 rounded-2xl border border-[#E2DFD6] bg-[#ECEAE3] p-1 shadow-[inset_0_1px_2px_rgba(20,21,24,0.06)]',
         className,
       )}
       {...props}
@@ -39,8 +39,8 @@ export function TabsTrigger({
   return (
     <RadixTabs.Trigger
       className={cn(
-        'relative inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-[13px] font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#34D399] focus-visible:outline-offset-2',
-        active ? 'text-[#F4F7FB]' : 'text-[#94A3B8] hover:text-[#E2E8F0]',
+        'relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-[13px] font-medium transition-colors select-none focus-visible:outline-2 focus-visible:outline-[#0F9D78] focus-visible:outline-offset-2',
+        active ? 'text-[#141518] font-semibold' : 'text-[#525866] hover:text-[#141518]',
         className,
       )}
       {...props}
@@ -49,7 +49,7 @@ export function TabsTrigger({
         <motion.span
           layoutId={layoutId}
           transition={snappySpring}
-          className="absolute inset-0 rounded-lg border border-white/[0.11] bg-[#161E2C] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_2px_10px_rgba(0,0,0,0.3)]"
+          className="absolute inset-0 rounded-xl border border-[#E5E2D9] bg-white shadow-[0_1px_2px_rgba(20,21,24,0.06),0_4px_12px_-4px_rgba(20,21,24,0.10)]"
           aria-hidden="true"
         />
       )}

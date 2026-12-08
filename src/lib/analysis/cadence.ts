@@ -34,6 +34,26 @@ const SINGLE_WORD_FILLERS = new Set([
 
 const TWO_WORD_FILLERS = new Set(['you know', 'sort of', 'kind of', 'i mean']);
 
+const GLUED_MULTI_WORD_FILLERS: Readonly<Record<string, string>> = {
+  youknow: 'you know',
+  sortof: 'sort of',
+  kindof: 'kind of',
+  imean: 'i mean',
+};
+
+/**
+ * Canonical display formatter for filler phrases so multi-word crutches always
+ * preserve clear word separation (e.g., "you know", "sort of") and never render glued.
+ */
+export function formatFillerLabel(phrase: string): string {
+  const collapsed = phrase.trim().toLowerCase().replaceAll(/\s+/g, ' ');
+  return GLUED_MULTI_WORD_FILLERS[collapsed] ?? collapsed;
+}
+
+export function formatFillerJumpLabel(phrase: string, startSec: number): string {
+  return `${formatFillerLabel(phrase)} @${formatTime(startSec)}`;
+}
+
 // Preceding words where "like" is usually a verb/preposition rather than a verbal filler.
 const NON_FILLER_BEFORE_LIKE = new Set([
   'would',
@@ -225,7 +245,8 @@ export function detectFillers(
       }
     }
 
-    let matchedSingle = SINGLE_WORD_FILLERS.has(curr.normalized);
+    const gluedCanonical = GLUED_MULTI_WORD_FILLERS[curr.normalized];
+    let matchedSingle = SINGLE_WORD_FILLERS.has(curr.normalized) || gluedCanonical !== undefined;
 
     if (!matchedSingle && curr.normalized === 'like') {
       const prev = i > 0 ? words[i - 1] : undefined;
@@ -248,7 +269,7 @@ export function detectFillers(
       const id = `filler-${fillers.length + 1}`;
       fillers.push({
         id,
-        phrase: curr.normalized,
+        phrase: formatFillerLabel(gluedCanonical ?? curr.normalized),
         startSec: curr.startSec,
         endSec: curr.endSec,
         wordIndices: [curr.index],

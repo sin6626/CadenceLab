@@ -4,8 +4,8 @@
   "description": "100% browser-local AI speech and pitch cadence diagnostic workstation.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#080A0F",
-  "background_color": "#080A0F",
+  "theme_color": "#F5F4EF",
+  "background_color": "#F5F4EF",
   "icons": [
     {
       "src": "/icon-192.png",

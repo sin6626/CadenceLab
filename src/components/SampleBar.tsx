@@ -12,17 +12,24 @@ interface SampleBarProps {
 }
 
 const DOT_STYLES: Record<BuiltInSample['badgeTone'], string> = {
-  coral: 'bg-[#FB7185] shadow-[0_0_8px_rgba(251,113,133,0.65)]',
-  amber: 'bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.65)]',
-  mint: 'bg-[#34D399] shadow-[0_0_8px_rgba(52,211,153,0.65)]',
-  cyan: 'bg-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.65)]',
+  coral: 'bg-[#E5481F]',
+  amber: 'bg-[#D97706]',
+  mint: 'bg-[#0F9D78]',
+  cyan: 'bg-[#2563EB]',
 };
 
 const LABEL_TONES: Record<BuiltInSample['badgeTone'], string> = {
-  coral: 'text-[#FDA4AF]',
-  amber: 'text-[#FCD34D]',
-  mint: 'text-[#6EE7B7]',
-  cyan: 'text-[#7DD3FC]',
+  coral: 'text-[#B92B0C]',
+  amber: 'text-[#A14B08]',
+  mint: 'text-[#06694E]',
+  cyan: 'text-[#1D4ED8]',
+};
+
+const TOP_BAR_TONES: Record<BuiltInSample['badgeTone'], string> = {
+  coral: 'bg-[#E5481F]',
+  amber: 'bg-[#D97706]',
+  mint: 'bg-[#0F9D78]',
+  cyan: 'bg-[#2563EB]',
 };
 
 export function SampleBar({
@@ -35,19 +42,33 @@ export function SampleBar({
   const activeSampleId = currentSource?.kind === 'sample' ? currentSource.sampleId : null;
 
   return (
-    <section aria-label="Built-in speech samples" className="space-y-2.5">
+    <section aria-label="Editorial introduction and speech samples" className="space-y-3">
+      {/* Compact editorial invitation strip: Instrument Serif headline + calm local-first subtitle */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-1 px-0.5 pt-0.5">
+        <h1 className="font-editorial text-[28px] sm:text-[34px] leading-[1.06] tracking-[-0.015em] text-[#141518]">
+          Hear where your pitch rushes, stalls, or slips.
+        </h1>
+        <p className="text-xs sm:text-[13px] text-[#4B505B] leading-snug md:pb-1">
+          100% browser-local Whisper and acoustic diagnostics. Zero uploads, zero API keys.
+        </p>
+      </div>
+
       {micError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-[#FB7185]/35 bg-[#FB7185]/10 px-3.5 py-2.5 text-xs text-[#FDA4AF]"
+          className="flex items-center gap-2 rounded-xl border border-[#F5C2B2] bg-[#FFF1EC] px-3.5 py-2.5 text-xs text-[#B92B0C]"
         >
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{micError}</span>
         </div>
       )}
 
-      {/* Streamlined segmented speech sample selector strip (no heavy outer box wrapper) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 rounded-2xl border border-white/[0.07] bg-[#0C0F16]/90 p-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]">
+      {/* Recessed warm-stone 4-sample selector tray with sliding elevated white active card */}
+      <div
+        role="group"
+        aria-label="Built-in speech samples"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 rounded-2xl border border-[#E2DFD6] bg-[#ECEAE3] p-1.5 shadow-[inset_0_1px_2px_rgba(20,21,24,0.06)]"
+      >
         {samples.map((sample) => {
           const isSelected = activeSampleId === sample.id;
           return (
@@ -59,25 +80,27 @@ export function SampleBar({
               transition={snappySpring}
               onClick={() => onSelectSample(sample)}
               aria-pressed={isSelected}
-              className={`relative group text-left rounded-xl px-3.5 py-2.5 transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#34D399] focus-visible:outline-offset-2 ${
-                isSelected ? 'text-[#F4F7FB]' : 'text-[#94A3B8] hover:bg-white/[0.03]'
+              className={`relative group text-left rounded-xl px-3.5 py-2.5 transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#0F9D78] focus-visible:outline-offset-2 ${
+                isSelected ? 'text-[#141518]' : 'text-[#4B505B] hover:bg-white/55'
               }`}
             >
               {isSelected && (
                 <motion.span
                   layoutId="active-sample-plate"
                   transition={snappySpring}
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-white/[0.12] bg-[#141B27] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_20px_rgba(0,0,0,0.38)] overflow-hidden"
+                  className="pointer-events-none absolute inset-0 rounded-xl border border-[#E2DFD6] bg-white shadow-[0_1px_2px_rgba(20,21,24,0.06),0_8px_20px_-8px_rgba(20,21,24,0.14)] overflow-hidden"
                   aria-hidden="true"
                 >
-                  <span className="absolute inset-x-4 top-0 h-[2px] rounded-full bg-gradient-to-r from-[#34D399] via-[#22D3EE] to-[#38BDF8] opacity-90" />
+                  <span
+                    className={`absolute inset-x-4 top-0 h-[2px] rounded-full opacity-85 ${TOP_BAR_TONES[sample.badgeTone]}`}
+                  />
                 </motion.span>
               )}
 
-              <div className="relative z-10 flex items-center justify-between gap-2 mb-1">
+              <div className="relative z-10 flex items-center justify-between gap-2 mb-0.5">
                 <span
                   className={`font-display text-[13px] sm:text-sm font-semibold truncate transition-colors ${
-                    isSelected ? 'text-[#F4F7FB]' : 'text-[#CBD5E1] group-hover:text-[#F4F7FB]'
+                    isSelected ? 'text-[#141518]' : 'text-[#2B2E36] group-hover:text-[#141518]'
                   }`}
                 >
                   {sample.title}
@@ -92,7 +115,7 @@ export function SampleBar({
                   {sample.badge}
                 </span>
               </div>
-              <p className="relative z-10 text-xs text-[#64748B] group-hover:text-[#94A3B8] leading-snug line-clamp-1 transition-colors">
+              <p className="relative z-10 text-xs text-[#636976] group-hover:text-[#4B505B] leading-snug line-clamp-1 transition-colors">
                 {sample.subtitle}
               </p>
             </motion.button>

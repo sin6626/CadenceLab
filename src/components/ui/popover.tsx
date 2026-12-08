@@ -76,7 +76,7 @@ export function PopoverContent({
               exit="exit"
               transition={drawerSpring}
               className={cn(
-                'z-50 w-80 max-w-[calc(100vw-24px)] rounded-xl border border-white/[0.12] bg-[#111620]/98 p-4 text-[#F4F7FB] shadow-[0_20px_54px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl focus:outline-none',
+                'z-50 w-80 max-w-[calc(100vw-24px)] rounded-2xl border border-[#E2DFD6] bg-white p-4 text-[#141518] shadow-[0_18px_44px_-10px_rgba(20,21,24,0.18),0_2px_8px_rgba(20,21,24,0.06)] focus:outline-none',
                 className,
               )}
             >
