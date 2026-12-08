@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Check, Copy, Download, FileCode2, FileText, Pin, Columns2 } from 'lucide-react';
 import type {
   AudioSource,
@@ -158,16 +158,14 @@ export function TranscriptPanel({
         </div>
       </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={viewMode}
-          variants={panelMotionVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          transition={snappySpring}
-          className={`grid grid-cols-1 gap-4 ${viewMode === 'split' ? 'lg:grid-cols-2' : ''}`}
-        >
+      <motion.div
+        key={viewMode}
+        variants={panelMotionVariants}
+        initial="initial"
+        animate="animate"
+        transition={snappySpring}
+        className={`grid grid-cols-1 gap-4 [overflow-anchor:none] ${viewMode === 'split' ? 'lg:grid-cols-2' : ''}`}
+      >
           {/* Left column: Word-synced editorial diagnostic transcript */}
           {showOriginal && (
             <Card variant="elevated" className="p-5 sm:p-6 flex flex-col gap-4">
@@ -360,8 +358,7 @@ export function TranscriptPanel({
               </p>
             </Card>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </div>
   );
 }

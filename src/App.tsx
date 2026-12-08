@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { motion } from 'motion/react';
 import { FileText, GitCompare, FlaskConical, AlertTriangle } from 'lucide-react';
 import type {
   AudioSource,
@@ -24,7 +24,7 @@ import { TranscriptPanel } from './components/TranscriptPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { FailureLabPanel } from './components/FailureLabPanel';
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui';
-import { panelMotionVariants, snappySpring } from './lib/motion';
+import { snappySpring } from './lib/motion';
 
 type WorkspaceTab = 'transcript' | 'compare' | 'failure-lab';
 
@@ -48,19 +48,31 @@ export function App() {
 
   const [takeA, setTakeA] = useState<TakeSnapshot | null>(null);
   const [takeB, setTakeB] = useState<TakeSnapshot | null>(null);
+  const [quickDemoStep, setQuickDemoStep] = useState<'capturing-a' | 'capturing-b' | null>(null);
+  const [lockedTabMinHeight, setLockedTabMinHeight] = useState(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const workspaceBodyRef = useRef<HTMLDivElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const latestPcmRef = useRef<Float32Array | null>(null);
   const latestDspRef = useRef<DspAnalysis | null>(null);
   const latestSourceRef = useRef<AudioSource | null>(null);
   const latestCadenceRef = useRef<CadenceAnalysis | null>(null);
+  const quickDemoStepRef = useRef<'capturing-a' | 'capturing-b' | null>(null);
+  const loadSampleRef = useRef<(sample: BuiltInSample, preserveQuickDemo?: boolean) => Promise<void>>(
+    async () => {},
+  );
   const loadSeqRef = useRef(0);
   const rafRef = useRef<number | null>(null);
   const lastUiSyncMsRef = useRef(0);
   const lastActiveWordIdxRef = useRef(-1);
 
   latestCadenceRef.current = cadence;
+
+  const cancelQuickDemo = useCallback(() => {
+    quickDemoStepRef.current = null;
+    setQuickDemoStep(null);
+  }, []);
 
   const handleWhisperResult = useCallback((outcome: WhisperTranscriptionOutcome) => {
     const activeDsp = latestDspRef.current;
@@ -77,6 +89,37 @@ export function App() {
       groundTruth,
     });
     setCadence(result);
+
+    // Advance 2-step real local AI Quick A/B Demo if active
+    const demoStep = quickDemoStepRef.current;
+    if (
+      demoStep === 'capturing-a' &&
+      activeSource.kind === 'sample' &&
+      activeSource.sampleId === 'rushed-pitch'
+    ) {
+      setTakeA(
+        createTakeSnapshot({ label: 'Take A', source: activeSource, dsp: activeDsp, cadence: result }),
+      );
+      const balanced = getSampleById('balanced-keynote');
+      if (balanced) {
+        quickDemoStepRef.current = 'capturing-b';
+        setQuickDemoStep('capturing-b');
+        void loadSampleRef.current(balanced, true);
+      } else {
+        quickDemoStepRef.current = null;
+        setQuickDemoStep(null);
+      }
+    } else if (
+      demoStep === 'capturing-b' &&
+      activeSource.kind === 'sample' &&
+      activeSource.sampleId === 'balanced-keynote'
+    ) {
+      setTakeB(
+        createTakeSnapshot({ label: 'Take B', source: activeSource, dsp: activeDsp, cadence: result }),
+      );
+      quickDemoStepRef.current = null;
+      setQuickDemoStep(null);
+    }
   }, []);
 
   const { jobState, activeBackend, fallbackReason, transcribe } =
@@ -131,7 +174,10 @@ export function App() {
 
   // P1-2: Monotonic loadSeqRef guards prevent older async decodes from overwriting newer selections.
   const loadSample = useCallback(
-    async (sample: BuiltInSample) => {
+    async (sample: BuiltInSample, preserveQuickDemo: boolean = false) => {
+      if (!preserveQuickDemo) {
+        cancelQuickDemo();
+      }
       const seq = ++loadSeqRef.current;
       setIsDecoding(true);
       setDecodeError(null);
@@ -154,6 +200,7 @@ export function App() {
         );
       } catch (error) {
         if (seq !== loadSeqRef.current) return;
+        cancelQuickDemo();
         setDecodeError(
           error instanceof Error ? error.message : 'Unable to decode built-in audio sample.',
         );
@@ -163,11 +210,14 @@ export function App() {
         }
       }
     },
-    [ingestDecodedAudio],
+    [cancelQuickDemo, ingestDecodedAudio],
   );
+
+  loadSampleRef.current = loadSample;
 
   const handleUploadFile = useCallback(
     async (file: File) => {
+      cancelQuickDemo();
       const seq = ++loadSeqRef.current;
       setIsDecoding(true);
       setDecodeError(null);
@@ -242,6 +292,7 @@ export function App() {
   const mic = useMicRecorder(handleRecordingComplete);
 
   const handleToggleRecording = useCallback(() => {
+    cancelQuickDemo();
     if (mic.isRecording) {
       mic.stopRecording();
     } else {
@@ -251,7 +302,68 @@ export function App() {
       }
       void mic.startRecording();
     }
-  }, [mic]);
+  }, [cancelQuickDemo, mic]);
+
+  useEffect(() => {
+    if (jobState.status === 'error' && quickDemoStepRef.current !== null) {
+      cancelQuickDemo();
+    }
+  }, [cancelQuickDemo, jobState.status]);
+
+  // Prevent scroll clamping / page bounce when switching to a shorter bottom workspace tab.
+  const handleWorkspaceTabChange = useCallback((next: string) => {
+    if (!isWorkspaceTab(next)) return;
+    const container = workspaceBodyRef.current;
+    if (container && window.scrollY > 0) {
+      const rect = container.getBoundingClientRect();
+      const panelTopInDoc = rect.top + window.scrollY;
+      const belowPanel = Math.max(
+        0,
+        document.documentElement.scrollHeight - (panelTopInDoc + rect.height),
+      );
+      const requiredForScroll = Math.ceil(
+        window.scrollY + window.innerHeight - panelTopInDoc - belowPanel + 12,
+      );
+      if (requiredForScroll > 0) {
+        setLockedTabMinHeight((prev) => Math.max(prev, requiredForScroll));
+      }
+    }
+    setActiveTab(next);
+  }, []);
+
+  // Gracefully release excess min-height floor as the user scrolls back up (never pulls scrollY).
+  useEffect(() => {
+    if (lockedTabMinHeight <= 0) return;
+    const onScroll = () => {
+      const container = workspaceBodyRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      const panelTopInDoc = rect.top + window.scrollY;
+      const belowPanel = Math.max(
+        0,
+        document.documentElement.scrollHeight - (panelTopInDoc + rect.height),
+      );
+      const needed = Math.max(
+        0,
+        Math.ceil(window.scrollY + window.innerHeight - panelTopInDoc - belowPanel + 12),
+      );
+      if (needed < lockedTabMinHeight) {
+        setLockedTabMinHeight(needed);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [lockedTabMinHeight]);
+
+  const handleRunQuickAbDemo = useCallback(() => {
+    const rushed = getSampleById('rushed-pitch');
+    if (!rushed) return;
+    setTakeA(null);
+    setTakeB(null);
+    quickDemoStepRef.current = 'capturing-a';
+    setQuickDemoStep('capturing-a');
+    void loadSample(rushed, true);
+  }, [loadSample]);
 
   const handleRetryWhisper = useCallback(
     (preferredBackend?: WhisperBackend) => {
@@ -522,13 +634,11 @@ export function App() {
           onSeek={handleSeek}
         />
 
-        {/* Bottom diagnostic workspace powered by Radix Tabs + shared layoutId spring */}
+        {/* Bottom diagnostic workspace powered by Radix Tabs + zero-bounce height stabilization */}
         <section aria-label="Diagnostic analysis workspace">
           <Tabs
             value={activeTab}
-            onValueChange={(next) => {
-              if (isWorkspaceTab(next)) setActiveTab(next);
-            }}
+            onValueChange={handleWorkspaceTabChange}
             className="space-y-3.5"
           >
             <TabsList aria-label="Diagnostic workspace views" className="w-full sm:w-auto">
@@ -555,14 +665,21 @@ export function App() {
               })}
             </TabsList>
 
-            <AnimatePresence mode="wait" initial={false}>
+            <div
+              ref={workspaceBodyRef}
+              className="min-h-[var(--tab-lock-h,0px)] md:min-h-[max(560px,var(--tab-lock-h,0px))] [overflow-anchor:none]"
+              style={
+                lockedTabMinHeight > 0
+                  ? ({ '--tab-lock-h': `${lockedTabMinHeight}px` } as CSSProperties)
+                  : undefined
+              }
+            >
               {activeTab === 'transcript' && (
-                <TabsContent key="transcript" value="transcript" forceMount asChild>
+                <TabsContent value="transcript" forceMount>
                   <motion.div
-                    variants={panelMotionVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
+                    key="transcript"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={snappySpring}
                   >
                     <TranscriptPanel
@@ -579,12 +696,11 @@ export function App() {
               )}
 
               {activeTab === 'compare' && (
-                <TabsContent key="compare" value="compare" forceMount asChild>
+                <TabsContent value="compare" forceMount>
                   <motion.div
-                    variants={panelMotionVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
+                    key="compare"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={snappySpring}
                   >
                     <ComparePanel
@@ -592,10 +708,14 @@ export function App() {
                       currentTitle={source?.title ?? null}
                       takeA={takeA}
                       takeB={takeB}
+                      isRecording={mic.isRecording}
+                      quickDemoStep={quickDemoStep}
+                      onRunQuickDemo={handleRunQuickAbDemo}
                       onSaveTakeA={handleSaveTakeA}
                       onSaveTakeB={handleSaveTakeB}
                       onSwapTakes={handleSwapTakes}
                       onClearTakes={() => {
+                        cancelQuickDemo();
                         setTakeA(null);
                         setTakeB(null);
                       }}
@@ -605,12 +725,11 @@ export function App() {
               )}
 
               {activeTab === 'failure-lab' && (
-                <TabsContent key="failure-lab" value="failure-lab" forceMount asChild>
+                <TabsContent value="failure-lab" forceMount>
                   <motion.div
-                    variants={panelMotionVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
+                    key="failure-lab"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={snappySpring}
                   >
                     <FailureLabPanel
@@ -625,7 +744,7 @@ export function App() {
                   </motion.div>
                 </TabsContent>
               )}
-            </AnimatePresence>
+            </div>
           </Tabs>
         </section>
       </main>

@@ -1,5 +1,13 @@
 import { motion } from 'motion/react';
-import { ArrowLeftRight, BookmarkPlus, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BookmarkPlus,
+  Loader2,
+  PlayCircle,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
 import type { TakeSnapshot } from '../types';
 import { computeTakeDelta } from '../lib/analysis/cadence';
 import { Badge, Button, Card } from './ui';
@@ -10,6 +18,9 @@ interface ComparePanelProps {
   readonly currentTitle: string | null;
   readonly takeA: TakeSnapshot | null;
   readonly takeB: TakeSnapshot | null;
+  readonly isRecording?: boolean;
+  readonly quickDemoStep?: 'capturing-a' | 'capturing-b' | null;
+  readonly onRunQuickDemo?: () => void;
   readonly onSaveTakeA: () => void;
   readonly onSaveTakeB: () => void;
   readonly onSwapTakes: () => void;
@@ -68,12 +79,16 @@ export function ComparePanel({
   currentTitle,
   takeA,
   takeB,
+  isRecording = false,
+  quickDemoStep = null,
+  onRunQuickDemo,
   onSaveTakeA,
   onSaveTakeB,
   onSwapTakes,
   onClearTakes,
 }: ComparePanelProps) {
   const deltaRows = takeA && takeB ? computeTakeDelta(takeA, takeB) : [];
+  const isRunningDemo = quickDemoStep !== null;
 
   return (
     <Card variant="elevated" className="p-5 sm:p-6 space-y-4">
@@ -118,14 +133,14 @@ export function ComparePanel({
           tone="amber"
           take={takeA}
           onSave={onSaveTakeA}
-          canSave={canSaveCurrent}
+          canSave={canSaveCurrent && !isRunningDemo}
         />
         <TakeSummaryBox
           slotLabel="Take B · Retry"
           tone="mint"
           take={takeB}
           onSave={onSaveTakeB}
-          canSave={canSaveCurrent}
+          canSave={canSaveCurrent && !isRunningDemo}
         />
       </div>
 
@@ -183,8 +198,73 @@ export function ComparePanel({
           </table>
         </motion.div>
       ) : (
-        <div className="rounded-xl border border-dashed border-[#D8D4C9] bg-[#FAF9F5] p-6 text-center text-xs text-[#636976]">
-          Save both Take A and Take B to compute side-by-side cadence deltas.
+        <div className="rounded-xl border border-dashed border-[#D8D4C9] bg-[#FAF9F5] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+            <div className="space-y-1 max-w-xl">
+              <h4 className="font-display text-sm font-semibold text-[#141518]">
+                Measure real delivery progress across two takes
+              </h4>
+              <p className="text-xs text-[#4B505B] leading-relaxed">
+                Capture any two runs manually above, or run the built-in two-take demo to execute
+                real browser-local Whisper and Web Audio DSP on Rushed Startup Pitch followed by
+                Balanced Keynote.
+              </p>
+            </div>
+
+            {onRunQuickDemo && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={onRunQuickDemo}
+                disabled={isRunningDemo || isRecording}
+                className="shrink-0 rounded-full px-4"
+              >
+                {isRunningDemo ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    {quickDemoStep === 'capturing-a'
+                      ? 'Analyzing Take A (1/2)...'
+                      : 'Analyzing Take B (2/2)...'}
+                  </>
+                ) : (
+                  <>
+                    <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Run Quick A/B Demo (Rushed vs. Balanced)
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#E8E5DC] text-xs">
+            <div className="rounded-lg border border-[#EAE7DF] bg-white p-3.5 space-y-1">
+              <div className="font-mono-tabular text-[11px] font-semibold text-[#06694E]">
+                01 · Cadence &amp; Pace
+              </div>
+              <p className="text-[#4B505B] leading-relaxed">
+                Tracks composite score delta, average WPM shift toward 130–160, and 3-second rush
+                peak drop.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#EAE7DF] bg-white p-3.5 space-y-1">
+              <div className="font-mono-tabular text-[11px] font-semibold text-[#B92B0C]">
+                02 · Fillers &amp; Stalls
+              </div>
+              <p className="text-[#4B505B] leading-relaxed">
+                Compares verbal crutches per minute and dead-air stalls (&gt;2.0s) eliminated on
+                your second take.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#EAE7DF] bg-white p-3.5 space-y-1">
+              <div className="font-mono-tabular text-[11px] font-semibold text-[#1D4ED8]">
+                03 · Vocal Pitch Range
+              </div>
+              <p className="text-[#4B505B] leading-relaxed">
+                Measures YIN F0 p10–p90 semitone expressiveness gains so monotone delivery becomes
+                quantifiable.
+              </p>
+            </div>
+          </div>
         </div>
       )}
     </Card>

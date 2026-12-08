@@ -5,7 +5,18 @@ import { cn } from '../../lib/cn';
 import { snappySpring } from '../../lib/motion';
 
 export const Tabs = RadixTabs.Root;
-export const TabsContent = RadixTabs.Content;
+
+export function TabsContent({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof RadixTabs.Content>) {
+  return (
+    <RadixTabs.Content
+      className={cn('[overflow-anchor:none] focus:outline-none', className)}
+      {...props}
+    />
+  );
+}
 
 export function TabsList({
   className,
